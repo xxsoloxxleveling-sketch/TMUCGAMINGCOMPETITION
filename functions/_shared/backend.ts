@@ -1,6 +1,7 @@
 export interface Env {
   SUPABASE_URL: string
-  SUPABASE_SERVICE_ROLE_KEY: string
+  SUPABASE_SECRET_KEY?: string
+  SUPABASE_SERVICE_ROLE_KEY?: string
   TURNSTILE_SECRET_KEY: string
   TURNSTILE_SITE_KEY: string
   IDENTIFICATION_KEY: string
@@ -30,10 +31,12 @@ export function fail(error: unknown) {
 }
 
 export async function service(env: Env, path: string, init: RequestInit = {}) {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('Missing configuration')
+  const apiKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY
+  if (!env.SUPABASE_URL || !apiKey) throw new Error('Missing configuration')
   const headers = new Headers(init.headers)
-  headers.set('apikey', env.SUPABASE_SERVICE_ROLE_KEY)
-  headers.set('Authorization', 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY)
+  headers.set('apikey', apiKey)
+  if (env.SUPABASE_SECRET_KEY) headers.delete('Authorization')
+  else headers.set('Authorization', 'Bearer ' + apiKey)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   return fetch(env.SUPABASE_URL.replace(/\/$/, '') + path, { ...init, headers })
 }
@@ -96,3 +99,4 @@ export async function sweep(env: Env) {
   // Paths are server-generated UUIDs with known image extensions.
   await db(env,'receipt_jobs?path=in.('+paths.map(encodeURIComponent).join(',')+')&expires_at=eq.-infinity',{method:'DELETE'})
 }
+

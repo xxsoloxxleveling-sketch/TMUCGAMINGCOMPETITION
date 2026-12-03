@@ -1,4 +1,10 @@
-type AdminEnv = { SUPABASE_URL:string; SUPABASE_SERVICE_ROLE_KEY:string; SUPABASE_ANON_KEY:string };
+type AdminEnv = {
+  SUPABASE_URL:string;
+  SUPABASE_SECRET_KEY?:string;
+  SUPABASE_SERVICE_ROLE_KEY?:string;
+  SUPABASE_PUBLISHABLE_KEY?:string;
+  SUPABASE_ANON_KEY?:string;
+};
 type Row = Record<string, unknown>;
 type AdminContext = {request:Request;env:AdminEnv;params:Record<string,string|string[]>};
 class Failure extends Error { constructor(readonly status:number,message:string){super(message)} }
@@ -28,13 +34,17 @@ export function csvCell(input:unknown) {
 }
 export async function onRequest({request,env,params}:AdminContext):Promise<Response>{
   try{
-    if(!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_ANON_KEY) throw new Failure(503,"Administrator services are unavailable.");
+    const serviceKey=env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+    const publishableKey=env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY;
+    if(!env.SUPABASE_URL || !serviceKey || !publishableKey) throw new Failure(503,"Administrator services are unavailable.");
     const origin=new URL(request.url);
     if(request.method!=="GET" && request.headers.get("origin") && request.headers.get("origin")!==origin.origin) throw new Failure(403,"Request denied.");
     const route=Array.isArray(params.path)?params.path.join("/"):params.path;
     const base=env.SUPABASE_URL.replace(/\/$/,"");
     const rest=async(path:string,method="GET",body?:unknown,extra?:Record<string,string>)=>{
-      const res=await fetch(base+path,{method,headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",...extra},body:body===undefined?undefined:JSON.stringify(body)});
+      const headers:Record<string,string>={apikey:serviceKey,"Content-Type":"application/json",...extra};
+      if(!env.SUPABASE_SECRET_KEY) headers.Authorization="Bearer "+serviceKey;
+      const res=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
       if(!res.ok) throw new Failure(res.status>=500?502:400,"The operation could not be completed. Check the settings and try again.");
       return res;
     };
@@ -51,12 +61,12 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     if(login){
       const body=await readBody();
       requireValue(typeof body.email==="string" && typeof body.password==="string","Enter an email and password.");
-      const auth=await fetch(base+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:env.SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:body.email,password:body.password})});
+      const auth=await fetch(base+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:publishableKey,"Content-Type":"application/json"},body:JSON.stringify({email:body.email,password:body.password})});
       if(!auth.ok) throw new Failure(401,"Sign-in failed.");
       token=(await auth.json() as {access_token:string}).access_token;
     }
     if(!token) throw new Failure(401,"Sign in to continue.");
-    const auth=await fetch(base+"/auth/v1/user",{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});
+    const auth=await fetch(base+"/auth/v1/user",{headers:{apikey:publishableKey,Authorization:"Bearer "+token}});
     if(!auth.ok) throw new Failure(401,"Your session has expired.");
     const {id}=await auth.json() as {id:string};
     if(!uuid.test(id)) throw new Failure(403,"Access denied.");
@@ -64,7 +74,7 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     if(!(await read("admin_users?select=user_id&user_id=eq."+id)).length) throw new Failure(403,"Administrator access required.");
     if(login) return json({token});
     if(route==="logout" && request.method==="POST"){
-      await fetch(base+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});return json({ok:true});
+      await fetch(base+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token}});return json({ok:true});
     }
     if(route==="overview" && request.method==="GET"){
       const [games,settings]=await Promise.all([read("games?select="+gameColumns+"&order=created_at,name"),read("event_settings?id=eq.1&select="+eventColumns)]);
@@ -137,4 +147,5 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     return json({error:"Route unavailable."},404);
   }catch(e){return json({error:e instanceof Failure?e.message:"Administrator service unavailable."},e instanceof Failure?e.status:503)}
 }
+
 

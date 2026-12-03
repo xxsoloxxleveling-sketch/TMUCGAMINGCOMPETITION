@@ -30,15 +30,15 @@ values ('<organiser-auth-user-uuid>'::uuid);
 | Binding | Value |
 |---|---|
 | SUPABASE_URL | HTTPS project URL |
-| SUPABASE_ANON_KEY | Project anon key used for Auth password sign-in |
-| SUPABASE_SERVICE_ROLE_KEY | Server-only service-role key for PostgREST and private Storage |
+| SUPABASE_PUBLISHABLE_KEY | Publishable key used for Auth password sign-in |
+| SUPABASE_SECRET_KEY | Server-only secret key for PostgREST and private Storage |
 | TURNSTILE_SITE_KEY | Widget site key |
 | TURNSTILE_SECRET_KEY | Server-only widget secret |
 | IDENTIFICATION_KEY | Base64 encoding of exactly 32 cryptographically random bytes for AES-GCM |
 | RATE_LIMIT_SECRET | Independent random secret for keyed IP and idempotency fingerprints |
 | MAINTENANCE_SECRET | Independent random bearer secret shared only with the cleanup scheduler |
 
-Keep service-role, Turnstile, encryption, rate-limit and maintenance secrets in Vercel and GitHub Actions secret settings only; never commit their values to this repository.
+Keep Supabase secret, Turnstile, encryption, rate-limit and maintenance secrets in Vercel and GitHub Actions secret settings only; never commit their values to this repository.
 
 ## Registration and review
 
@@ -57,3 +57,4 @@ In the dashboard, open an entry, request its 60-second private receipt link, and
 ## Desktop and mobile review
 
 After building, run `npm run preview:layouts` and open `http://127.0.0.1:4174/layout-preview.html`. Choose Desktop or Mobile to inspect the same build at 1440 or 390 CSS pixels. This reviewer runs locally. Use `npm run art:verify` to regenerate the five static fallbacks and validate the animation timelines.
+

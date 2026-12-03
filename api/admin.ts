@@ -5,7 +5,11 @@ function handle(request: Request) {
   const path = new URL(request.url).searchParams.get('path') ?? ''
   return onRequest({
     request,
-    env: { ...vercelEnv(), SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY ?? '' },
+    env: {
+      ...vercelEnv(),
+      SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY ?? '',
+      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY ?? '',
+    },
     params: { path },
   })
 }
@@ -13,3 +17,4 @@ function handle(request: Request) {
 export const GET = handle
 export const POST = handle
 export const PATCH = handle
+
