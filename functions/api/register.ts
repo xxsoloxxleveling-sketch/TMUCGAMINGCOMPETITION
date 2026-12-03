@@ -91,8 +91,8 @@ export async function onRequestPost(context: Context) {
   try {
     const origin=request.headers.get('origin'), host=new URL(request.url)
     if(origin && origin!==host.origin) throw new ApiError(403,'origin','Submit using the event website.')
-    // Cloudflare supplies and replaces CF-Connecting-IP on the public Pages endpoint.
-    const ip=request.headers.get('CF-Connecting-IP') || 'local'
+    // Hosting adapters supply a verified client IP; Cloudflare Pages uses its platform header.
+    const ip=context.clientIp || request.headers.get('CF-Connecting-IP') || 'local'
     if(!await db<boolean>(env,'rpc/admit_request',post({p_hash:await sign(env,'ip:'+ip)})))
       throw new ApiError(429,'rate_limit','Too many requests. Please try again later.')
     const {values,token,receipt}=parseEntry(await readForm(request))

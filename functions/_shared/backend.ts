@@ -12,6 +12,7 @@ export interface Context {
   request: Request
   env: Env
   waitUntil(promise: Promise<unknown>): void
+  clientIp?: string
 }
 
 export class ApiError extends Error {

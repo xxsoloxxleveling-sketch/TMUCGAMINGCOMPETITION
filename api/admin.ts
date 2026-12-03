@@ -1,0 +1,15 @@
+import { onRequest } from '../functions/api/admin/[[path]]'
+import { vercelEnv } from './_shared/env'
+
+function handle(request: Request) {
+  const path = new URL(request.url).searchParams.get('path') ?? ''
+  return onRequest({
+    request,
+    env: { ...vercelEnv(), SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY ?? '' },
+    params: { path },
+  })
+}
+
+export const GET = handle
+export const POST = handle
+export const PATCH = handle

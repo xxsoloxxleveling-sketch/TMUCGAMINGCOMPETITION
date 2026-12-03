@@ -4,7 +4,7 @@ A single-page tournament site for TMUC Abbottabad with an organiser dashboard at
 
 ## Run locally
 
-Use a current Node 22 LTS release or later. Install with `npm ci`. Run `npm run dev` for frontend development. For the complete local Pages runtime, run `npm run build` followed by `npm run pages:dev`. The server prints its local address. With no service configuration, the public page remains available and entry is closed.
+Use a current Node 22 LTS release or later. Install with `npm ci`. Run `npm run dev` for frontend development. For the complete local Cloudflare Pages runtime, run `npm run build` followed by `npm run pages:dev`. For Vercel, the root `api/` functions adapt the same backend handlers. With no service configuration, the public page remains available and entry is closed.
 
 For connected staging, copy `.env.example` to `.dev.vars`, supply staging credentials there, and run the Pages runtime. Vite alone serves the interface. It does not execute Pages Functions. Do not use real participant records during setup.
 
@@ -19,12 +19,12 @@ insert into public.admin_users (user_id)
 values ('<organiser-auth-user-uuid>'::uuid);
 ```
 
-## Configure Cloudflare and GitHub
+## Deploy on Vercel and configure GitHub
 
-1. The intended private GitHub repository is `xxsoloxxleveling-sketch/cet-gaming-league`. After it exists, push this repository and connect it in Cloudflare Pages. Select the production branch, leave the root directory at the repository root, use `npm run build` as the build command and `dist` as output. The root `functions` directory supplies the API. A static-file-only upload cannot run registrations. For a CLI release from an authenticated account use `npx wrangler pages deploy dist --project-name cet-gaming-league` after selecting or creating that Pages project. [Cloudflare Pages configuration](https://developers.cloudflare.com/pages/functions/wrangler-configuration/)
-2. Configure the bindings below in the appropriate Pages environment. Use separate Supabase projects and Turnstile keys for preview and production. Redeploy after changing bindings. Never set a secret with a `VITE_` prefix.
-3. Create a Turnstile widget for the actual event hostname. Add the approved custom domain in Pages, complete DNS validation, and check its HTTPS certificate. Turnstile verification checks the request hostname.
-4. To run hourly retention and orphan-receipt cleanup, set the GitHub Actions repository variable `CET_SITE_URL` to the verified HTTPS origin and repository secret `MAINTENANCE_SECRET` to the same value as Pages. Enable scheduled Actions on the default branch. Run the retention workflow manually and verify success before opening entries. Each request processes up to 50 expired registrations and 20 receipt files. Repeat or schedule more frequently if a backlog persists. Cleanup also runs after successful submissions.
+1. Import `xxsoloxxleveling-sketch/TMUCGAMINGCOMPETITION` into Vercel. Use the repository root, `npm run build` as the build command, and `dist` as the output directory. The `api/` directory adapts the existing backend to Vercel Functions; a static-only upload cannot run registrations or the organiser dashboard. Vercel rewrites `/admin` and nested admin API routes in `vercel.json`. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite) · [Vercel Functions](https://vercel.com/docs/functions)
+2. In the Vercel project’s Environment Variables settings, add the bindings below for Production. Use separate Supabase projects and Turnstile keys for Preview when staging is configured. Never prefix a server secret with `VITE_`. Redeploy after changing bindings. Place Vercel Functions in a region close to the selected Supabase region.
+3. Create a Turnstile widget for the actual event hostname. Add the approved custom domain in Vercel, complete DNS validation, and check its HTTPS certificate. Turnstile verification checks the request hostname.
+4. To run hourly retention and orphan-receipt cleanup, set the GitHub Actions repository variable `CET_SITE_URL` to the verified HTTPS origin and repository secret `MAINTENANCE_SECRET` to the same value as Vercel. Enable scheduled Actions on the default branch. Run the retention workflow manually and verify success before opening entries. Each request processes up to 50 expired registrations and 20 receipt files. Cleanup also runs after successful submissions.
 5. Sign in to `/admin`. The event date is prefilled as 9 December 2026. Set approved fees, capacity (registration entries per game), format, optional team size, account holder, Easypaisa number, rules, privacy notice, identification mode and retention period. Venue and public contacts appear once supplied. Approve identification and privacy settings, then enable the intended games and event. Student ID is the initial mode. Full CNIC requires explicit institutional approval. Keep the event closed until a successful connected staging rehearsal.
 
 | Binding | Value |
@@ -37,6 +37,8 @@ values ('<organiser-auth-user-uuid>'::uuid);
 | IDENTIFICATION_KEY | Base64 encoding of exactly 32 cryptographically random bytes for AES-GCM |
 | RATE_LIMIT_SECRET | Independent random secret for keyed IP and idempotency fingerprints |
 | MAINTENANCE_SECRET | Independent random bearer secret shared only with the cleanup scheduler |
+
+Keep service-role, Turnstile, encryption, rate-limit and maintenance secrets in Vercel and GitHub Actions secret settings only; never commit their values to this repository.
 
 ## Registration and review
 
