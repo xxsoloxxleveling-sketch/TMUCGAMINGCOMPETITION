@@ -1,0 +1,7 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+* { box-sizing:border-box }
+body { margin:0; color:#191919; background:#f3ede1; font-family:Barlow,Arial,sans-serif }
+button,input,select,textarea { font:inherit }
+:focus-visible { outline:3px solid #0068bb; outline-offset:3px }

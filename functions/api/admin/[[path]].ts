@@ -1,0 +1,140 @@
+type AdminEnv = { SUPABASE_URL:string; SUPABASE_SERVICE_ROLE_KEY:string; SUPABASE_ANON_KEY:string };
+type Row = Record<string, unknown>;
+type AdminContext = {request:Request;env:AdminEnv;params:Record<string,string|string[]>};
+class Failure extends Error { constructor(readonly status:number,message:string){super(message)} }
+const json = (data:unknown,status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const listColumns = "id,reference,full_name,email,game_id,university_affiliation,payment_amount,payment_status,status,created_at";
+const eventColumns = "event_name,event_date,venue,registration_deadline,easypaisa_number,account_holder,contact_number,rules,privacy_notice,registration_open,id_mode,identification_approved,privacy_approved,retention_days";
+const gameColumns = "id,name,slug,platform,fee_pkr,format,capacity,registration_open,team_size";
+function requireValue(condition: unknown,message:string):asserts condition {if(!condition) throw new Failure(400,message)}
+function checkedSettings(body:Row) {
+  const entry:Row={};
+  for(const key of eventColumns.split(",")){
+    const v=body[key];
+    if(v===undefined) continue;
+    if(["registration_open","identification_approved","privacy_approved"].includes(key)) requireValue(typeof v==="boolean","Invalid approval setting.");
+    else if(key==="retention_days") requireValue(v===null || Number.isInteger(v) && Number(v)>0 && Number(v)<=3650,"Enter a retention period from 1 to 3650 days.");
+    else if(key==="id_mode") requireValue(["student_id","partial_cnic","full_cnic"].includes(String(v)),"Invalid identification mode.");
+    else requireValue((typeof v==="string" && v.length<=12000) || v===null,"Invalid event setting.");
+    entry[key]=v;
+  }
+  return entry;
+}
+export function csvCell(input:unknown) {
+  let s=String(input??"");
+  if(/^\s*[=+@\-]/.test(s)||/^[\t\r\n]/.test(s)) s="'"+s;
+  return '"'+s.replaceAll('"','""')+'"';
+}
+export async function onRequest({request,env,params}:AdminContext):Promise<Response>{
+  try{
+    if(!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_ANON_KEY) throw new Failure(503,"Administrator services are unavailable.");
+    const origin=new URL(request.url);
+    if(request.method!=="GET" && request.headers.get("origin") && request.headers.get("origin")!==origin.origin) throw new Failure(403,"Request denied.");
+    const route=Array.isArray(params.path)?params.path.join("/"):params.path;
+    const base=env.SUPABASE_URL.replace(/\/$/,"");
+    const rest=async(path:string,method="GET",body?:unknown,extra?:Record<string,string>)=>{
+      const res=await fetch(base+path,{method,headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",...extra},body:body===undefined?undefined:JSON.stringify(body)});
+      if(!res.ok) throw new Failure(res.status>=500?502:400,"The operation could not be completed. Check the settings and try again.");
+      return res;
+    };
+    let token=request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+    const login=route==="login" && request.method==="POST";
+    const readBody=async():Promise<Row>=>{
+      requireValue(request.headers.get("content-type")?.includes("application/json"),"Expected JSON.");
+      const raw=await request.text();
+      requireValue(raw.length<=32000,"Request too large.");
+      let data;try{data=JSON.parse(raw)}catch{throw new Failure(400,"Invalid input.")}
+      requireValue(data && typeof data==="object" && !Array.isArray(data),"Invalid input.");
+      return data;
+    };
+    if(login){
+      const body=await readBody();
+      requireValue(typeof body.email==="string" && typeof body.password==="string","Enter an email and password.");
+      const auth=await fetch(base+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:env.SUPABASE_ANON_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:body.email,password:body.password})});
+      if(!auth.ok) throw new Failure(401,"Sign-in failed.");
+      token=(await auth.json() as {access_token:string}).access_token;
+    }
+    if(!token) throw new Failure(401,"Sign in to continue.");
+    const auth=await fetch(base+"/auth/v1/user",{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});
+    if(!auth.ok) throw new Failure(401,"Your session has expired.");
+    const {id}=await auth.json() as {id:string};
+    if(!uuid.test(id)) throw new Failure(403,"Access denied.");
+    const read=async(path:string)=>(await (await rest("/rest/v1/"+path)).json()) as Row[];
+    if(!(await read("admin_users?select=user_id&user_id=eq."+id)).length) throw new Failure(403,"Administrator access required.");
+    if(login) return json({token});
+    if(route==="logout" && request.method==="POST"){
+      await fetch(base+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+token}});return json({ok:true});
+    }
+    if(route==="overview" && request.method==="GET"){
+      const [games,settings]=await Promise.all([read("games?select="+gameColumns+"&order=created_at,name"),read("event_settings?id=eq.1&select="+eventColumns)]);
+      const totals=await (await rest("/rest/v1/rpc/league_overview","POST",{})).json() as {
+        total:number;confirmed:number;pending:number;rejected:number;per_game:Record<string,number>
+      };
+      return json({...totals,games:games.map(g=>({...g,registrations:totals.per_game[String(g.id)]??0})),settings:settings[0]});    }
+    if((route==="list"||route==="csv") && request.method==="GET"){
+      const q=origin.searchParams;
+      const filters=new URLSearchParams({select:listColumns,order:"created_at.desc,id.desc"});
+      for(const name of ["game_id","university_affiliation","payment_status"]){
+        const v=q.get(name);if(v){requireValue(/^[a-zA-Z0-9_-]{1,64}$/.test(v),"Invalid filter.");filters.set(name,"eq."+v)}
+      }
+      const needle=(q.get("q")??"").replace(/[^\p{L}\p{N} @.-]/gu,"").slice(0,120);
+      if(needle) filters.set("or","("+["reference","full_name","email"].map(c=>c+'.ilike."*'+needle+'*"').join(",")+")");
+      if(route==="list"){
+        const page=Number(q.get("page")||1);requireValue(Number.isSafeInteger(page)&&page>0&&page<=100000,"Invalid page.");
+        filters.set("limit","25");filters.set("offset",String((page-1)*25));
+        const res=await rest("/rest/v1/registrations?"+filters,"GET",undefined,{Prefer:"count=exact"});
+        return json({rows:await res.json(),total:Number(res.headers.get("content-range")?.split("/")[1]??0)});
+      }
+      const fields=["reference","full_name","game_id","university_affiliation","payment_amount","payment_status","status","created_at"];
+      const games=await read("games?select=id,name");
+      const csv=[["Reference","Player","Game","Affiliation","Amount (PKR)","Payment","Entry status","Submitted"].map(csvCell).join(",")];
+      filters.set("select",fields.join(",")); filters.set("limit","500");
+      for(let offset=0;;offset+=500){
+        filters.set("offset",String(offset));
+        const rows=await read("registrations?"+filters);
+        for(const r of rows) csv.push(fields.map(k=>csvCell(k==="game_id"?games.find(g=>g.id===r[k])?.name:r[k])).join(","));
+        if(rows.length<500)break;
+      }
+      return new Response("\uFEFF"+csv.join("\r\n"),{headers:{"Content-Type":"text/csv;charset=utf-8","Content-Disposition":"attachment; filename=cet-registrations.csv","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    }
+    if(route==="settings" && request.method==="PATCH"){
+      const data=checkedSettings(await readBody());
+      await rest("/rest/v1/event_settings?id=eq.1","PATCH",data);return json({ok:true});
+    }
+    const [kind,rowId,action]=route.split("/");
+    requireValue(uuid.test(rowId??""),"Invalid record.");
+    if(kind==="games" && request.method==="PATCH"){
+      const body=await readBody();const data:Row={};
+      for(const key of ["fee_pkr","capacity","team_size"]) if(key in body){const v=body[key];requireValue(v===null || Number.isInteger(v)&&Number(v)>=1 && Number(v)<=1000000,"Invalid game configuration.");data[key]=v}
+      for(const key of ["platform","format"]) if(key in body){requireValue(body[key]===null||typeof body[key]==="string"&&String(body[key]).length<=200,"Invalid game detail.");data[key]=body[key]}
+      if("registration_open" in body){requireValue(typeof body.registration_open==="boolean","Invalid registration setting.");data.registration_open=body.registration_open}
+      await rest("/rest/v1/games?id=eq."+rowId,"PATCH",data);return json({ok:true});
+    }
+    if(kind==="entry"){
+      if(action==="review" && request.method==="POST"){
+        const b=await readBody();
+        requireValue(["verified","rejected"].includes(String(b.payment)) && typeof b.notes==="string" && b.notes.length<=4000,"Invalid review.");
+        if(b.payment==="verified")requireValue(b.checked===true,"Verify the transaction against the Easypaisa account.");
+        await rest("/rest/v1/rpc/review_payment","POST",{p_admin:id,p_registration:rowId,p_payment:b.payment,p_notes:b.notes});
+        return json({ok:true});
+      }
+      if(action==="notes" && request.method==="PATCH"){
+        const {notes}=await readBody();requireValue(typeof notes==="string" && notes.length<=4000,"Notes are too long.");
+        await rest("/rest/v1/registrations?id=eq."+rowId,"PATCH",{notes});return json({ok:true});
+      }
+      if(request.method==="GET" && (!action || action==="receipt")){
+        const columns=action?"receipt_path":listColumns+",phone,identification_mask,university_name,team_name,team_members,transaction_id,notes,consent_at";
+        const [entry]=await read("registrations?id=eq."+rowId+"&select="+columns);
+        if(!entry)throw new Failure(404,"Registration not found.");
+        if(!action)return json(entry);
+        const path=String(entry.receipt_path).split("/").map(encodeURIComponent).join("/");
+        const res=await rest("/storage/v1/object/sign/receipts/"+path,"POST",{expiresIn:60});
+        const {signedURL}=await res.json() as {signedURL:string};
+        return json({url:base+"/storage/v1"+signedURL});
+      }
+    }
+    return json({error:"Route unavailable."},404);
+  }catch(e){return json({error:e instanceof Failure?e.message:"Administrator service unavailable."},e instanceof Failure?e.status:503)}
+}
+

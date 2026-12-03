@@ -1,0 +1,20 @@
+name: Expire registrations and receipts
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions: {}
+jobs:
+  cleanup:
+    if: vars.CET_SITE_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run private cleanup
+        env:
+          SITE_URL: ${{ vars.CET_SITE_URL }}
+          MAINTENANCE_SECRET: ${{ secrets.MAINTENANCE_SECRET }}
+        run: |
+          test -n "$MAINTENANCE_SECRET"
+          curl --proto '=https' --fail --silent --show-error --retry 2 \
+            --request POST --header "Authorization: Bearer $MAINTENANCE_SECRET" \
+            "${SITE_URL%/}/api/maintenance"
