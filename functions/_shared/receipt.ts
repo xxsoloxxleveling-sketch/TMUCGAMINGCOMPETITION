@@ -1,5 +1,5 @@
 import jpeg from 'jpeg-js'
-import { ApiError } from './backend'
+import { ApiError } from './backend.js'
 
 export const MAX_RECEIPT = 2 * 1024 * 1024
 const maxPixels = 4_000_000

@@ -1,4 +1,4 @@
-import type { Env } from '../../functions/_shared/backend'
+import type { Env } from '../../functions/_shared/backend.js'
 
 export function vercelEnv(): Env {
   return {

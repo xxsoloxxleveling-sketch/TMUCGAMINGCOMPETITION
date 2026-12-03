@@ -1,4 +1,4 @@
-import { fail, reply, sweep, type Context } from '../_shared/backend'
+import { fail, reply, sweep, type Context } from '../_shared/backend.js'
 
 export async function onRequestPost({request,env}: Context) {
   if (!env.MAINTENANCE_SECRET || request.headers.get('Authorization') !== 'Bearer '+env.MAINTENANCE_SECRET)

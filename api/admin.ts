@@ -1,5 +1,5 @@
-import { onRequest } from '../functions/api/admin/[[path]]'
-import { vercelEnv } from './_shared/env'
+import { onRequest } from '../functions/api/admin/[[path]].js'
+import { vercelEnv } from './_shared/env.js'
 
 function handle(request: Request) {
   const path = new URL(request.url).searchParams.get('path') ?? ''

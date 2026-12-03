@@ -1,6 +1,6 @@
 import { ipAddress, waitUntil } from '@vercel/functions'
-import { onRequestPost } from '../functions/api/register'
-import { vercelEnv } from './_shared/env'
+import { onRequestPost } from '../functions/api/register.js'
+import { vercelEnv } from './_shared/env.js'
 
 export function POST(request: Request) {
   return onRequestPost({

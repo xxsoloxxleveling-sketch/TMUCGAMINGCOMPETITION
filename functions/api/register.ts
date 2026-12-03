@@ -1,5 +1,5 @@
-import { ApiError, db, fail, getConfig, post, reply, service, sweep, type Context, type Env } from '../_shared/backend'
-import { MAX_RECEIPT, validateReceipt } from '../_shared/receipt'
+import { ApiError, db, fail, getConfig, post, reply, service, sweep, type Context, type Env } from '../_shared/backend.js'
+import { MAX_RECEIPT, validateReceipt } from '../_shared/receipt.js'
 
 const encoder = new TextEncoder()
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
