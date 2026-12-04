@@ -14,7 +14,7 @@ class Failure extends Error { constructor(readonly status:number,message:string)
 const json = (data:unknown,status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const listColumns = "id,reference,full_name,email,game_id,university_affiliation,payment_amount,payment_status,status,created_at";
-const eventColumns = "event_name,event_date,venue,registration_deadline,easypaisa_number,account_holder,contact_number,rules,privacy_notice,registration_open,id_mode,identification_approved,privacy_approved,retention_days";
+const eventColumns = "event_name,event_date,venue,registration_deadline,easypaisa_number,account_holder,contact_number,rules,privacy_notice,registration_open,id_mode,identification_approved,privacy_approved,retention_days,tmuc_referral_fee_pkr";
 const gameColumns = "id,name,slug,platform,fee_pkr,format,capacity,registration_open,team_size";
 function requireValue(condition: unknown,message:string):asserts condition {if(!condition) throw new Failure(400,message)}
 function checkedSettings(body:Row) {
@@ -24,6 +24,7 @@ function checkedSettings(body:Row) {
     if(v===undefined) continue;
     if(["registration_open","identification_approved","privacy_approved"].includes(key)) requireValue(typeof v==="boolean","Invalid approval setting.");
     else if(key==="retention_days") requireValue(v===null || Number.isInteger(v) && Number(v)>0 && Number(v)<=3650,"Enter a retention period from 1 to 3650 days.");
+    else if(key==="tmuc_referral_fee_pkr") requireValue(v===null || Number.isInteger(v) && Number(v)>0 && Number(v)<=1000000,"Enter a valid TMUC referral fee.");
     else if(key==="id_mode") requireValue(["student_id","partial_cnic","full_cnic"].includes(String(v)),"Invalid identification mode.");
     else requireValue((typeof v==="string" && v.length<=12000) || v===null,"Invalid event setting.");
     entry[key]=v;
@@ -148,7 +149,10 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
         const b=await readBody();
         requireValue(["verified","rejected"].includes(String(b.payment)) && typeof b.notes==="string" && b.notes.length<=4000,"Invalid review.");
         if(b.payment==="verified")requireValue(b.checked===true,"Verify the transaction against the Easypaisa account.");
-        await rest("/rest/v1/rpc/review_payment","POST",{p_admin:id,p_registration:rowId,p_payment:b.payment,p_notes:b.notes});
+        const review:Row={p_admin:id,p_registration:rowId,p_payment:b.payment,p_notes:b.notes};
+        const verifyReference = b.payment === "verified" && b.referralChecked === true;
+        if (verifyReference) review.p_referral_checked = true;
+        await rest("/rest/v1/rpc/" + (verifyReference ? "review_payment_with_referral" : "review_payment"),"POST",review);
         return json({ok:true});
       }
       if(action==="notes" && request.method==="PATCH"){
@@ -156,7 +160,7 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
         await rest("/rest/v1/registrations?id=eq."+rowId,"PATCH",{notes});return json({ok:true});
       }
       if(request.method==="GET" && (!action || action==="receipt")){
-        const columns=action?"receipt_path":listColumns+",phone,identification_mask,university_name,team_name,team_members,transaction_id,notes,consent_at";
+        const columns=action?"receipt_path":listColumns+",phone,identification_mask,university_name,team_name,team_members,transaction_id,notes,consent_at,referral,tmuc_referral_discount";
         const [entry]=await read("registrations?id=eq."+rowId+"&select="+columns);
         if(!entry)throw new Failure(404,"Registration not found.");
         if(!action)return json(entry);

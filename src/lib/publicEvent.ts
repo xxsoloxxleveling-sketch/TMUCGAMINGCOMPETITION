@@ -20,6 +20,7 @@ export type Settings = {
   contact_number: string | null
   rules: string | null
   privacy_notice: string | null
+  tmuc_referral_fee_pkr?: number | null
   registration_open: boolean
   id_mode: 'student_id' | 'partial_cnic' | 'full_cnic'
   turnstile_site_key: string | null

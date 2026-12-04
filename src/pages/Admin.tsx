@@ -5,7 +5,7 @@ import "../styles/admin.css";
 type Game={id:string;name:string;platform:string|null;format:string|null;capacity:number|null;fee_pkr:number|null;team_size:number|null;registration_open:boolean;registrations:number};
 type Settings=Record<string,string|number|boolean|null>;
 type Overview={total:number;pending:number;confirmed:number;rejected:number;games:Game[];settings:Settings};
-type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string};
+type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string;referral?:string;tmuc_referral_discount?:boolean};
 const affiliation:Record<string,string>={tmuc:"TMUC Abbottabad",other:"Another university or college",none:"No university affiliation"};
 const money=(v:number|null)=>v===null?"To be announced":new Intl.NumberFormat("en-PK",{style:"currency",currency:"PKR",maximumFractionDigits:0}).format(v);
 const registrationStatus=(value:string)=>({pending:"Awaiting review",confirmed:"Approved",rejected:"Rejected"}[value]??value);
@@ -18,7 +18,7 @@ function SettingsForm({overview,call,refresh}:{overview:Overview;call:Call;refre
   const [busy,setBusy]=useState(false);
   async function save(e:FormEvent<HTMLFormElement>,path:string) {
     e.preventDefault();const f=new FormData(e.currentTarget);const b:Settings={};
-    for(const [k,v] of f){const value=String(v).trim();b[k]=["fee_pkr","team_size","capacity","retention_days"].includes(k)?(value?Number(value):null):value||null}
+    for(const [k,v] of f){const value=String(v).trim();b[k]=["fee_pkr","team_size","capacity","retention_days","tmuc_referral_fee_pkr"].includes(k)?(value?Number(value):null):value||null}
     for(const field of e.currentTarget.querySelectorAll<HTMLInputElement>('[type="checkbox"]'))b[field.name]=field.checked;
     setBusy(true);setMessage("");
     try{await call(path,"PATCH",b);setMessage("Changes saved.");refresh()}catch(err){setMessage(errorText(err))}finally{setBusy(false)}
@@ -31,6 +31,7 @@ function SettingsForm({overview,call,refresh}:{overview:Overview;call:Call;refre
     {field("easypaisa_number","Easypaisa account number",event)}{field("account_holder","Account holder",event)}{field("contact_number","Organiser contact",event)}
     <label>Identification mode<select name="id_mode" defaultValue={String(event.id_mode)}><option value="student_id">Student ID</option><option value="partial_cnic">Last four CNIC digits</option><option value="full_cnic">Full CNIC</option></select></label>
     {field("retention_days","Approved retention period in days",event,"number")}
+    {field("tmuc_referral_fee_pkr","TMUC student referral fee in PKR",event,"number")}
     {["rules","privacy_notice"].map(k=><label key={k}>{k==="rules"?"Tournament rules":"Privacy notice"}<textarea name={k} defaultValue={String(event[k]??"")} rows={5}/></label>)}
     {check("identification_approved","Identification requirement approved",!!event.identification_approved)}{check("privacy_approved","Privacy and retention policy approved",!!event.privacy_approved)}{check("registration_open","Open event registration",!!event.registration_open)}
     <button disabled={busy}>Save event settings</button></form>
@@ -40,6 +41,7 @@ function SettingsForm({overview,call,refresh}:{overview:Overview;call:Call;refre
 }
 function Detail({entry,call,close,refresh}:{entry:Entry;call:Call;close:()=>void;refresh:()=>void}){
   const [notes,setNotes]=useState(entry.notes??"");const [checked,setChecked]=useState(false);
+  const [referralChecked,setReferralChecked]=useState(false);
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");
   async function act(action:string){
     setBusy(true);setMessage("");
@@ -50,18 +52,19 @@ function Detail({entry,call,close,refresh}:{entry:Entry;call:Call;close:()=>void
       }else if(action==="notes"){await call(base+"notes","PATCH",{notes});setMessage("Notes saved.")}
       else {
         if(action==="rejected"&&!window.confirm(`Reject ${entry.full_name}'s registration? This releases the reserved game capacity.`))return;
-        await call(base+"review","POST",{payment:action,notes,checked});refresh();close();
+        await call(base+"review","POST",{payment:action,notes,checked,referralChecked});refresh();close();
       }
     }catch(e){setMessage(errorText(e))}finally{setBusy(false)}
   }
   const [receipt,setReceipt]=useState("");
   return <section className="panel detail" aria-label="Registration details"><button className="secondary" onClick={close}>Back to entries</button><h2>{entry.full_name}</h2>
-    <dl>{Object.entries({"Reference":entry.reference,"Registration status":registrationStatus(entry.status),"Payment status":paymentStatus(entry.payment_status),"Submitted":dateTime(entry.created_at),"Consent recorded":dateTime(entry.consent_at),"Email":entry.email,"Phone":entry.phone,"Identification":entry.identification_mask,"Affiliation":affiliation[entry.university_affiliation]??entry.university_affiliation,"Institution":entry.university_name,"Team":entry.team_name,"Members":entry.team_members?.join(", "),"Transaction ID":entry.transaction_id,"Expected amount":money(entry.payment_amount)}).filter(([,v])=>v).map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
+    <dl>{Object.entries({"Reference":entry.reference,"Registration status":registrationStatus(entry.status),"Payment status":paymentStatus(entry.payment_status),"Submitted":dateTime(entry.created_at),"Consent recorded":dateTime(entry.consent_at),"Email":entry.email,"Phone":entry.phone,"Identification":entry.identification_mask,"Affiliation":affiliation[entry.university_affiliation]??entry.university_affiliation,"Institution":entry.university_name,"TMUC student reference":entry.referral,"Team":entry.team_name,"Members":entry.team_members?.join(", "),"Transaction ID":entry.transaction_id,"Expected amount":money(entry.payment_amount)}).filter(([,v])=>v).map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
     <button disabled={busy} className="secondary" onClick={()=>act("receipt")}>Request receipt link</button>{receipt&&<p><a href={receipt} target="_blank" rel="noreferrer">Open private receipt (valid for 60 seconds)</a></p>}
     <label>Internal notes<textarea value={notes} onChange={e=>setNotes(e.target.value)} maxLength={4000} placeholder="Add a reason or follow-up for the organiser team."/></label><button disabled={busy} className="secondary" onClick={()=>act("notes")}>Save notes</button>
     <p className="review-guidance">Approving verifies the payment and confirms the registration. Rejection releases the reserved game capacity.</p>
     <label className="tick"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>I verified the transaction ID and amount against the Easypaisa account records.</label>
-    <div className="row"><button disabled={!checked||busy} onClick={()=>act("verified")}>Approve registration</button><button disabled={busy} className="secondary" onClick={()=>act("rejected")}>Reject registration</button></div><p role="status">{message}</p></section>
+    {entry.tmuc_referral_discount && <label className="tick"><input type="checkbox" checked={referralChecked} onChange={e=>setReferralChecked(e.target.checked)}/>I verified that the reference is a TMUC student and that they referred this player.</label>}
+    <div className="row"><button disabled={!checked||busy||(entry.tmuc_referral_discount&&!referralChecked)} onClick={()=>act("verified")}>Approve registration</button><button disabled={busy} className="secondary" onClick={()=>act("rejected")}>Reject registration</button></div><p role="status">{message}</p></section>
 }
 export default function Admin(){
   const [token,setToken]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);

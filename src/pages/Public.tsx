@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeScene from '../animations/ArcadeScene'
 import Hero from '../components/Hero'
 import Team from '../components/Team'
+import { referralFee } from '../../shared/referralPricing'
 import PlayerEntry from '../components/registration/PlayerEntry'
 import { available, closedConfig, eventNotices, formatDate, formatFee, lineUp, type EventConfig } from '../lib/publicEvent'
 import '../styles/public.css'
@@ -71,13 +72,15 @@ export default function Public() {
         <div className="game-grid">{lineUp.map((item,i) => {
           const game = games.find(g => g.slug === item.slug)
           const isOpen = available(settings,game)
+          const discount = referralFee(game?.fee_pkr ?? null, settings.tmuc_referral_fee_pkr)
           return <article key={item.slug} className={'game-card game-' + item.scene}>
             <div className="game-art"><ArcadeScene scene={item.scene} paused={motionPaused}/></div>
             <div className="game-card-inner">
               <div className="game-head"><div><p className="game-type">Game 0{i+1} <span>/</span> {item.genre}</p><h3>{item.name}</h3></div>
               <button type="button" className="game-select" aria-label={'Select game: ' + item.name + ' for registration'} onClick={() => choose(item.slug)}>Select game</button></div>
               <div className="game-meta"><span><i className={isOpen ? 'open-light' : ''}/>{isOpen ? 'Registration open' : 'Registration closed'}</span>{game?.platform && <span>{game.platform}</span>}
-              {game?.fee_pkr != null && <span>{formatFee(game)}</span>}{game?.format && <span>{game.format}</span>}</div>
+              {game?.fee_pkr != null && <span>{formatFee(game)}{discount !== null ? ' standard' : ''}</span>}
+              {discount !== null && <span>PKR {discount.toLocaleString('en-PK')} with a TMUC student reference</span>}{game?.format && <span>{game.format}</span>}</div>
             </div>
           </article>
         })}</div>

@@ -66,6 +66,7 @@ export interface Settings {
   event_name: string; event_date: string|null; venue: string|null; registration_deadline: string|null
   easypaisa_number: string|null; account_holder: string|null; contact_number: string|null
   rules: string|null; privacy_notice: string|null; registration_open: boolean
+  tmuc_referral_fee_pkr: number|null
   id_mode: 'student_id'|'partial_cnic'|'full_cnic'
 }
 export interface Game {
@@ -74,7 +75,7 @@ export interface Game {
 }
 export async function getConfig(env: Env) {
   const [rows, games] = await Promise.all([
-    db<Settings[]>(env, 'event_settings?id=eq.1&select=event_name,event_date,venue,registration_deadline,easypaisa_number,account_holder,contact_number,rules,privacy_notice,registration_open,id_mode'),
+    db<Settings[]>(env, 'event_settings?id=eq.1&select=event_name,event_date,venue,registration_deadline,easypaisa_number,account_holder,contact_number,rules,privacy_notice,registration_open,id_mode,tmuc_referral_fee_pkr'),
     db<Game[]>(env, 'rpc/game_availability',post({})),
   ])
   const row = rows[0]

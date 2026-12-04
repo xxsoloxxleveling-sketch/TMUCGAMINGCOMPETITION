@@ -1,11 +1,13 @@
 import { ApiError, db, fail, getConfig, post, reply, service, sweep, type Context, type Env } from '../_shared/backend.js'
 import { MAX_RECEIPT, validateReceipt } from '../_shared/receipt.js'
+import { referralFee, validStudentReference } from '../../shared/referralPricing.js'
 
 const encoder = new TextEncoder()
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const invalid = (message: string) => new ApiError(422,'validation',message)
 const hex = (data: ArrayBuffer) => Array.from(new Uint8Array(data),b=>b.toString(16).padStart(2,'0')).join('')
 const base64 = (data: Uint8Array) => btoa(String.fromCharCode(...data))
+const normalizeNewlines = (text: string) => text.replace(/\r\n?/g, '\n')
 
 async function readForm(request: Request) {
   const limit = MAX_RECEIPT + 65536
@@ -54,6 +56,8 @@ export function parseEntry(form: FormData) {
   if(!/^[A-Z0-9][A-Z0-9-]{5,31}$/.test(transaction_id)) throw invalid('Enter the Easypaisa transaction ID.')
   const fee_pkr=Number(field('fee_pkr',9))
   if(!Number.isSafeInteger(fee_pkr)||fee_pkr<=0) throw invalid('Check the fee for the selected game.')
+  const referral = field('referral',100,false) || null
+  if (referral && !validStudentReference(referral)) throw invalid('Enter the name of the TMUC student referring you.')
   if(field('consent',5)!=='true') throw invalid('Consent is required to register.')
   const receipt=form.get('receipt')
   if(!receipt||typeof receipt==='string'||form.getAll('receipt').length!==1||!receipt.size||receipt.size>MAX_RECEIPT)
@@ -66,7 +70,7 @@ export function parseEntry(form: FormData) {
     receipt,token:field('turnstile_token',2048),
     values:{idempotency_key,game_id,full_name,email,id_mode,identification,university_affiliation,university_name,
       phone,transaction_id,fee_pkr,team_name:field('team_name',100,false)||null,team_members:team_members.map(n=>n.trim()),
-      referral:field('referral',100,false)||null,consent_notice:field('privacy_notice',20000,true,false),
+      referral,consent_notice:normalizeNewlines(field('privacy_notice',20000,true,false)),
       easypaisa_number:field('easypaisa_number',32),account_holder:field('account_holder',160)},
   }
 }
@@ -107,7 +111,8 @@ export async function onRequestPost(context: Context) {
     const {settings,games}=await getConfig(env), game=games.find(g=>g.id===values.game_id)
     if(game?.at_capacity) throw new ApiError(409,'capacity','This game has reached capacity.')
     if(!game?.registration_open) throw new ApiError(409,'closed','Registration for this game is closed.')
-    if(game.fee_pkr!==values.fee_pkr||settings.id_mode!==values.id_mode||settings.privacy_notice!==values.consent_notice
+    const expectedFee = (values.referral ? referralFee(game.fee_pkr, settings.tmuc_referral_fee_pkr) : null) ?? game.fee_pkr
+    if(expectedFee!==values.fee_pkr||settings.id_mode!==values.id_mode||normalizeNewlines(settings.privacy_notice ?? '')!==values.consent_notice
       ||settings.easypaisa_number!==values.easypaisa_number||settings.account_holder!==values.account_holder)
       throw new ApiError(409,'changed','The organiser updated the entry requirements. Refresh and review the details.')
     if(values.team_members.length!==(game.team_size||1)-1 || (game.team_size||1)>1&&!values.team_name)

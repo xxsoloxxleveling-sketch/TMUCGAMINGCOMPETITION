@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObjec
 import { available, formatFee, lineUp, type EventConfig } from '../../lib/publicEvent'
 import { prepareReceipt } from './receipt'
 import Turnstile from './Turnstile'
+import { referralFee, validStudentReference } from '../../../shared/referralPricing'
 
 type Props = {
   config: EventConfig; slug: string; onGame: (slug: string) => void
@@ -34,6 +35,7 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
   const accepting = games.some(g => available(settings,g))
   const open = available(settings,game)
   const [affiliation,setAffiliation] = useState('')
+  const [referenceStudent,setReferenceStudent] = useState('')
   const [token,setToken] = useState('')
   const [widget,setWidget] = useState(0)
   const [failure,setFailure] = useState('')
@@ -48,12 +50,16 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
   useEffect(() => {key.current='';setFailure('')},[slug])
   useEffect(() => {if (result) success.current?.focus()},[result])
   const idLabel = settings.id_mode === 'full_cnic' ? 'Full CNIC number' : settings.id_mode === 'partial_cnic' ? 'Last four digits of CNIC' : 'Student ID'
+  const discount = referralFee(game?.fee_pkr ?? null, settings.tmuc_referral_fee_pkr)
+  const fee = discount !== null && validStudentReference(referenceStudent) ? discount : game?.fee_pkr
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (sending.current || !game || !open) return
     if (!token) {setFailure('Complete human verification before submitting.');return}
     const form = e.currentTarget
     const data = new FormData(form)
+    const reference = String(data.get('referral') ?? '').trim()
+    if (reference && !validStudentReference(reference)) {setFailure('Enter the name of the TMUC student referring you, or leave it blank.');return}
     const file = data.get('receipt')
     if (!(file instanceof File) || !file.size) {setFailure('Choose a payment screenshot.');return}
     sending.current = true
@@ -63,7 +69,7 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
       const image = await prepareReceipt(file)
       data.set('receipt',image)
       data.set('game_id',game.id)
-      data.set('fee_pkr',String(game.fee_pkr))
+      data.set('fee_pkr',String((reference ? discount : null) ?? game.fee_pkr))
       data.set('id_mode',settings.id_mode)
       data.set('privacy_notice',settings.privacy_notice || '')
       data.set('easypaisa_number',settings.easypaisa_number || '')
@@ -76,6 +82,7 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
       const receipt = await send(data,pct => setPhase('Uploading screenshot · ' + pct + '%'),() => setPhase('Submitting registration…'))
       setResult({...receipt,game:game.name})
       form.reset()
+      setReferenceStudent('')
       key.current = ''
     } catch (err) {
       setFailure(err instanceof Error ? err.message : 'Registration could not be completed.')
@@ -93,7 +100,7 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
     {result ? <div className="entry-success" role="status" tabIndex={-1} ref={success}><p className="cet-kicker">Player receipt</p><h3>Registration received</h3><dl>
       <div><dt>Registration reference</dt><dd>{result.reference}</dd></div><div><dt>Game</dt><dd>{result.game}</dd></div><div><dt>Payment status</dt><dd>{result.payment_status === 'verified' ? 'Verified' : result.payment_status === 'rejected' ? 'Rejected' : 'Pending verification'}</dd></div></dl>
       <p>{result.payment_status === 'verified' ? 'The organiser has verified your payment and confirmed your entry.' : result.payment_status === 'rejected' ? 'The organiser rejected this payment. Contact the organiser with your reference.' : 'The organiser will confirm your tournament spot after verifying your Easypaisa transaction.'} Save your reference for enquiries.</p>
-      <button className="cet-button" onClick={() => {setResult(null);onGame('');setAffiliation('')}}>Back to entry</button></div> :
+      <button className="cet-button" onClick={() => {setResult(null);onGame('');setAffiliation('');setReferenceStudent('')}}>Back to entry</button></div> :
     <form onSubmit={submit} onChange={() => {if (!sending.current) {key.current='';setFailure('')}}}>
       {!accepting && <div className="entry-notice" role="status"><strong>Registration closed</strong><span>{loadError ? 'Live registration settings are unavailable.' : 'Entry and payment are currently closed.'}</span>{loadError && <button onClick={reload} type="button">Refresh status</button>}</div>}
       <div className="entry-columns"><div className="entry-panel">
@@ -110,12 +117,16 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
           <label className="reg-label">University affiliation<select required name="university_affiliation" value={affiliation} onChange={e => setAffiliation(e.target.value)}>
             <option value="">Select affiliation</option><option value="tmuc">TMUC Abbottabad</option><option value="other">Another university or college</option><option value="none">No university affiliation</option></select></label>
           {affiliation==='other' && <label className="reg-label">Institution name<input required name="university_name" maxLength={160}/></label>}
+          {discount !== null && <label className="reg-label">TMUC student reference <small>(optional)</small>
+            <input name="referral" value={referenceStudent} onChange={event => setReferenceStudent(event.target.value)} autoComplete="off" maxLength={100}/>
+            <small>Enter the referring student’s name with their permission to claim the PKR {discount.toLocaleString('en-PK')} rate. The organiser will verify the reference.</small>
+          </label>}
           {game?.team_size && game.team_size>1 ? <><label className="reg-label">Team name<input required name="team_name" maxLength={80}/></label>
             {Array.from({length:game.team_size-1},(_,i) => <label key={i} className="reg-label">Teammate {i+1} full name<input required name="member" maxLength={100}/></label>)}</>:null}
         </fieldset>
       </div><div className="entry-panel payment-panel">
         <div className="panel-heading"><span aria-hidden="true">PKR</span><h3>Pay with Easypaisa</h3></div>
-        <dl className="fee-summary"><div><dt>Selected game</dt><dd>{game?.name || 'Choose a game'}</dd></div><div><dt>Registration fee</dt><dd>{game ? formatFee(game) : '—'}</dd></div></dl>
+        <dl className="fee-summary"><div><dt>Selected game</dt><dd>{game?.name || 'Choose a game'}</dd></div><div><dt>Amount to pay</dt><dd aria-live="polite">{game ? formatFee({...game,fee_pkr:fee ?? null}) : '—'}</dd></div></dl>
         {open && <><div className="payment-account"><small>Account holder</small><strong>{settings.account_holder}</strong><small>Easypaisa number</small><strong>{settings.easypaisa_number}</strong>
           <button type="button" onClick={copyNumber}>Copy number</button><span role="status">{copied}</span></div>
           <ol className="payment-steps"><li>Open Easypaisa and send the exact registration fee to the account above.</li><li>Enter your transaction ID and upload a clear payment screenshot.</li><li>Submit your registration and wait for organiser verification.</li></ol></>}
