@@ -30,7 +30,9 @@ export function fail(error: unknown) {
     : reply({ code: 'unavailable', message: 'The registration service is temporarily unavailable. Please try again.' }, 503)
 }
 
-export async function service(env: Env, path: string, init: RequestInit = {}) {
+type ServiceEnv = Pick<Env, 'SUPABASE_URL' | 'SUPABASE_SECRET_KEY' | 'SUPABASE_SERVICE_ROLE_KEY'>
+
+export async function service(env: ServiceEnv, path: string, init: RequestInit = {}) {
   const apiKey = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY
   if (!env.SUPABASE_URL || !apiKey) throw new Error('Missing configuration')
   const headers = new Headers(init.headers)
@@ -99,4 +101,3 @@ export async function sweep(env: Env) {
   // Paths are server-generated UUIDs with known image extensions.
   await db(env,'receipt_jobs?path=in.('+paths.map(encodeURIComponent).join(',')+')&expires_at=eq.-infinity',{method:'DELETE'})
 }
-

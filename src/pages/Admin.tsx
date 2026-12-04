@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import DemoRegistrations, { type AdminCall as Call } from "../components/admin/DemoRegistrations";
 import "../styles/admin.css";
 
 type Game={id:string;name:string;platform:string|null;format:string|null;capacity:number|null;fee_pkr:number|null;team_size:number|null;registration_open:boolean;registrations:number};
 type Settings=Record<string,string|number|boolean|null>;
 type Overview={total:number;pending:number;confirmed:number;rejected:number;games:Game[];settings:Settings};
 type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string};
-type Call=(route:string,method?:string,body?:unknown)=>Promise<Response>;
 const affiliation:Record<string,string>={tmuc:"TMUC Abbottabad",other:"Another university or college",none:"No university affiliation"};
 const money=(v:number|null)=>v===null?"To be announced":new Intl.NumberFormat("en-PK",{style:"currency",currency:"PKR",maximumFractionDigits:0}).format(v);
 const registrationStatus=(value:string)=>({pending:"Awaiting review",confirmed:"Approved",rejected:"Rejected"}[value]??value);
@@ -68,12 +68,12 @@ export default function Admin(){
   const [overview,setOverview]=useState<Overview|null>(null);const [tab,setTab]=useState("entries");const [version,setVersion]=useState(0);
   const [rows,setRows]=useState<Entry[]>([]);const [total,setTotal]=useState(0);const [page,setPage]=useState(1);
   const [filters,setFilters]=useState<Record<string,string>>({});const [entry,setEntry]=useState<Entry|null>(null);
-  const signOut=()=>{setToken("");setOverview(null);setRows([]);setEntry(null);setTab("entries")};
-  const call:Call=async(path,method="GET",data)=>{
+  const signOut=useCallback(()=>{setToken("");setOverview(null);setRows([]);setEntry(null);setTab("entries")},[]);
+  const call:Call=useCallback(async(path,method="GET",data)=>{
     const res=await fetch("/api/admin/"+path,{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:data===undefined?undefined:JSON.stringify(data)});
     if(!res.ok){if(res.status===401||res.status===403)signOut();throw Error((await res.json().catch(()=>({}))).error||"Administrator service unavailable.")}
     return res;
-  };
+  },[token,signOut]);
   useEffect(()=>{if(!token)return;let active=true;call("overview").then(r=>r.json()).then(o=>{if(active)setOverview(o)}).catch(e=>{if(active)setError(errorText(e))});return()=>{active=false}},[token,version]);
   const query=new URLSearchParams({...filters,page:String(page)}).toString();
   useEffect(()=>{if(!token)return;let active=true;call("list?"+query).then(r=>r.json()).then(o=>{if(active){setRows(o.rows);setTotal(o.total)}}).catch(e=>{if(active)setError(errorText(e))});return()=>{active=false}},[token,version,query]);
@@ -85,8 +85,8 @@ export default function Admin(){
   return <div className="admin-app"><header><a href="/">CET <span>GAMING LEAGUE</span></a>{token&&<button className="secondary" onClick={()=>{void call("logout","POST").catch(()=>undefined);signOut()}}>Sign out</button>}</header><main>
     {error&&<p role="alert">{error}</p>}
     {!token?<section className="signin panel"><p className="eyebrow">TMUC ABBOTTABAD</p><h1>Organiser sign-in</h1><form onSubmit={login}><label>Email address<input autoComplete="username" type="email" name="email" required/></label><label>Password<input autoComplete="current-password" type="password" name="password" required/></label><button disabled={busy}>{busy?"Signing in…":"Sign in"}</button></form></section>:
-    <><p className="eyebrow">TOURNAMENT ADMINISTRATION</p><h1>League control</h1><nav>{["entries","settings"].map(t=><button key={t} aria-pressed={t===tab} className={t===tab?"":"secondary"} onClick={()=>{setTab(t);setEntry(null)}}>{t==="entries"?"Registrations":"Settings"}</button>)}</nav>
-    {overview?<>{tab==="settings"?<SettingsForm overview={overview} call={call} refresh={()=>setVersion(v=>v+1)}/>:entry?<Detail key={entry.id} entry={entry} call={call} close={()=>setEntry(null)} refresh={()=>setVersion(v=>v+1)}/>:<>
+    <><p className="eyebrow">TOURNAMENT ADMINISTRATION</p><h1>League control</h1><nav>{Object.entries({entries:"Registrations",demo:"Demo test",settings:"Settings"}).map(([t,label])=><button key={t} aria-pressed={t===tab} className={t===tab?"":"secondary"} onClick={()=>{setTab(t);setEntry(null)}}>{label}</button>)}</nav>
+    {overview?<>{tab==="settings"?<SettingsForm overview={overview} call={call} refresh={()=>setVersion(v=>v+1)}/>:tab==="demo"?<DemoRegistrations call={call} games={overview.games}/>:entry?<Detail key={entry.id} entry={entry} call={call} close={()=>setEntry(null)} refresh={()=>setVersion(v=>v+1)}/>:<>
     <div className="metrics">{[["Total registrations",overview.total],["Confirmed participants",overview.confirmed],["Pending payments",overview.pending],["Rejected registrations",overview.rejected]].map(([k,v])=><div key={k}><strong>{v}</strong><span>{k}</span></div>)}</div>
     <h2>Game capacity</h2><ul className="capacities">{overview.games.map(g=><li key={g.id}><b>{g.name}</b> {g.registrations} / {g.capacity??"uncapped"}</li>)}</ul>
     <div className="row between"><h2>Player entries</h2><button className="secondary" onClick={download}>Export CSV</button></div>

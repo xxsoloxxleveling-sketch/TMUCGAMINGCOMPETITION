@@ -1,3 +1,6 @@
+import { ApiError } from "../../_shared/backend.js";
+import { runDemo, type DemoAction } from "../../_shared/demo.js";
+
 type AdminEnv = {
   SUPABASE_URL:string;
   SUPABASE_SECRET_KEY?:string;
@@ -76,6 +79,22 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     if(route==="logout" && request.method==="POST"){
       await fetch(base+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token}});return json({ok:true});
     }
+    if (route === "demo" && ["GET", "POST"].includes(request.method)) {
+      let change: DemoAction | undefined;
+      if (request.method === "POST") {
+        const { action, slot, game_id } = await readBody();
+        requireValue(slot === 1 || slot === 2, "Choose demo player 1 or 2.");
+        if (action === "register") {
+          requireValue(typeof game_id === "string" && uuid.test(game_id), "Select a game for this demo player.");
+          requireValue((await read("games?select=id&id=eq." + game_id)).length === 1, "Select a game for this demo player.");
+          change = { action, slot, gameId: game_id };
+        } else {
+          requireValue(action === "approve" || action === "reject", "Choose Approve or Reject.");
+          change = { action, slot };
+        }
+      }
+      return json({ rows: await runDemo(env, change) });
+    }
     if(route==="overview" && request.method==="GET"){
       const [games,settings]=await Promise.all([read("games?select="+gameColumns+"&order=created_at,name"),read("event_settings?id=eq.1&select="+eventColumns)]);
       const totals=await (await rest("/rest/v1/rpc/league_overview","POST",{})).json() as {
@@ -148,6 +167,9 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
       }
     }
     return json({error:"Route unavailable."},404);
-  }catch(e){return json({error:e instanceof Failure?e.message:"Administrator service unavailable."},e instanceof Failure?e.status:503)}
+  }catch(e){
+    if (e instanceof Failure || e instanceof ApiError) return json({error:e.message},e.status);
+    return json({error:"Administrator service unavailable."},503);
+  }
 }
 
