@@ -1,26 +1,26 @@
 import { ApiError, db, fail, getConfig, post, reply, service, sweep, type Context, type Env } from '../_shared/backend.js'
 import { MAX_RECEIPT, validateReceipt } from '../_shared/receipt.js'
+import { encryptCnicPhoto, encryptId } from '../_shared/identification.js'
 import { referralFee, validStudentReference } from '../../shared/referralPricing.js'
 
 const encoder = new TextEncoder()
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const invalid = (message: string) => new ApiError(422,'validation',message)
 const hex = (data: ArrayBuffer) => Array.from(new Uint8Array(data),b=>b.toString(16).padStart(2,'0')).join('')
-const base64 = (data: Uint8Array) => btoa(String.fromCharCode(...data))
 const normalizeNewlines = (text: string) => text.replace(/\r\n?/g, '\n')
 
 async function readForm(request: Request) {
-  const limit = MAX_RECEIPT + 65536
+  const limit = 2 * MAX_RECEIPT + 65536
   const type=request.headers.get('Content-Type') || ''
   if (!/^multipart\/form-data;/i.test(type) || !request.body) throw invalid('Use the registration form to submit your entry.')
-  if (Number(request.headers.get('Content-Length'))>limit) throw invalid('The payment screenshot exceeds the upload limit.')
+  if (Number(request.headers.get('Content-Length'))>limit) throw invalid('The attachments exceed the upload limit.')
   const reader=request.body.getReader(), chunks: ArrayBuffer[]=[]
   let size=0
   while(true){
     const {value,done}=await reader.read()
     if(done) break
     size+=value.byteLength
-    if(size>limit){await reader.cancel(); throw invalid('The payment screenshot exceeds the upload limit.')}
+    if(size>limit){await reader.cancel(); throw invalid('The attachments exceed the upload limit.')}
     chunks.push(Uint8Array.from(value).buffer)
   }
   try { return await new Response(new Blob(chunks),{headers:{'Content-Type':type}}).formData() }
@@ -50,8 +50,9 @@ export function parseEntry(form: FormData) {
   const university_affiliation=field('university_affiliation',10)
   if(!['none','other','tmuc'].includes(university_affiliation)) throw invalid('Select a university affiliation.')
   const university_name=university_affiliation==='other'?field('university_name',160):null
-  const phone=field('phone',32,false)||null
-  if(phone&&!/^\+?[\d ()-]{7,25}$/.test(phone)) throw invalid('Check your phone number.')
+  const phone=field('phone',24)
+  const phoneDigits=phone.replace(/\D/g,'').length
+  if(!/^\+?[\d ()-]+$/.test(phone)||phoneDigits<10||phoneDigits>15) throw invalid('Enter a valid mobile number.')
   const transaction_id=field('transaction_id',32).toUpperCase()
   if(!/^[A-Z0-9][A-Z0-9-]{5,31}$/.test(transaction_id)) throw invalid('Enter the Easypaisa transaction ID.')
   const fee_pkr=Number(field('fee_pkr',9))
@@ -62,12 +63,16 @@ export function parseEntry(form: FormData) {
   const receipt=form.get('receipt')
   if(!receipt||typeof receipt==='string'||form.getAll('receipt').length!==1||!receipt.size||receipt.size>MAX_RECEIPT)
     throw invalid('Attach a payment screenshot of up to 2 MB.')
+  const cnicPhoto=form.get('cnic_photo')
+  if(id_mode==='full_cnic' && (!cnicPhoto||typeof cnicPhoto==='string'||form.getAll('cnic_photo').length!==1||!cnicPhoto.size||cnicPhoto.size>MAX_RECEIPT))
+    throw invalid('Attach a clear photo of the front of your CNIC, up to 2 MB.')
+  if(id_mode!=='full_cnic' && cnicPhoto!==null) throw invalid('The current form does not require a CNIC photo.')
   let team_members:unknown
   try { team_members=JSON.parse(field('team_members',5000,false)||'[]') } catch {throw invalid('Check your team member names.')}
   if(!Array.isArray(team_members)||team_members.length>31||team_members.some(n=>typeof n!=='string'||!n.trim()||n.length>100))
     throw invalid('Enter a name for each team member.')
   return {
-    receipt,token:field('turnstile_token',2048),
+    receipt,cnicPhoto:cnicPhoto && typeof cnicPhoto!=='string' ? cnicPhoto : null,token:field('turnstile_token',2048),
     values:{idempotency_key,game_id,full_name,email,id_mode,identification,university_affiliation,university_name,
       phone,transaction_id,fee_pkr,team_name:field('team_name',100,false)||null,team_members:team_members.map(n=>n.trim()),
       referral,consent_notice:normalizeNewlines(field('privacy_notice',20000,true,false)),
@@ -80,14 +85,6 @@ async function sign(env:Env,value:string) {
   const key=await crypto.subtle.importKey('raw',encoder.encode(env.RATE_LIMIT_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign'])
   return hex(await crypto.subtle.sign('HMAC',key,encoder.encode(value)))
 }
-async function encryptId(env:Env,value:string) {
-  const raw=Uint8Array.from(atob(env.IDENTIFICATION_KEY),c=>c.charCodeAt(0))
-  if(raw.byteLength!==32) throw new Error('Invalid encryption key')
-  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt'])
-  const nonce=crypto.getRandomValues(new Uint8Array(12))
-  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},key,encoder.encode(value))
-  return 'v1.'+base64(nonce)+'.'+base64(new Uint8Array(cipher))
-}
 interface Result {reference:string;game:string;payment_status:string}
 
 export async function onRequestPost(context: Context) {
@@ -99,9 +96,10 @@ export async function onRequestPost(context: Context) {
     const ip=context.clientIp || request.headers.get('CF-Connecting-IP') || 'local'
     if(!await db<boolean>(env,'rpc/admit_request',post({p_hash:await sign(env,'ip:'+ip)})))
       throw new ApiError(429,'rate_limit','Too many requests. Please try again later.')
-    const {values,token,receipt}=parseEntry(await readForm(request))
+    const {values,token,receipt,cnicPhoto}=parseEntry(await readForm(request))
     const digest=hex(await crypto.subtle.digest('SHA-256',await receipt.arrayBuffer()))
-    const fingerprint=await sign(env,'entry:'+JSON.stringify(values)+':'+digest)
+    const photoDigest=cnicPhoto ? ':' + hex(await crypto.subtle.digest('SHA-256',await cnicPhoto.arrayBuffer())) : ''
+    const fingerprint=await sign(env,'entry:'+JSON.stringify(values)+':'+digest+photoDigest)
     const prior=await db<{fingerprint:string;reference:string;payment_status:string;games:{name:string}}[]>(
       env,'registrations?idempotency_key=eq.'+values.idempotency_key+'&select=fingerprint,reference,payment_status,games(name)')
     if(prior[0]){
@@ -124,15 +122,21 @@ export async function onRequestPost(context: Context) {
     const verdict=await challenge.json() as {success:boolean;hostname?:string}
     if(!verdict.success || verdict.hostname!==host.hostname) throw invalid('Complete the verification check again.')
     const {blob,ext}=await validateReceipt(receipt)
+    const photo=cnicPhoto ? await validateReceipt(cnicPhoto).catch(() => {
+      throw invalid('Upload a valid JPG or PNG CNIC photo under 2 MB and 4 megapixels.')
+    }) : null
     const {identification,...data}=values
-    const identification_cipher=await encryptId(env,identification)
+    const [identification_cipher,cnic_photo_cipher]=await Promise.all([
+      encryptId(env.IDENTIFICATION_KEY,identification),
+      photo ? encryptCnicPhoto(env.IDENTIFICATION_KEY,photo.blob) : null,
+    ])
     const receipt_path=crypto.randomUUID()+'.'+ext
     // This durable intent covers uploads that succeed just before a network failure or worker restart.
     await db(env,'receipt_jobs',post({path:receipt_path}))
     const saved=await service(env,'/storage/v1/object/receipts/'+receipt_path,{method:'POST',body:blob,headers:{'Content-Type':blob.type}})
     if(!saved.ok) throw new Error('Receipt storage unavailable')
     const [result]=await db<Result[]>(env,'rpc/submit_registration',post({p:{...data,fingerprint,receipt_path,
-      identification_cipher,identification_mask:'••••'+identification.slice(-2)}}))
+      identification_cipher,cnic_photo_cipher,identification_mask:'••••'+identification.slice(-2)}}))
     context.waitUntil(sweep(env).catch(()=>undefined))
     return reply(result,201)
   }catch(error){return fail(error)}

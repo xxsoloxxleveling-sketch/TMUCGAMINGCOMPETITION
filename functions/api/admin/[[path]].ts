@@ -1,8 +1,10 @@
 import { ApiError } from "../../_shared/backend.js";
 import { runDemo, type DemoAction } from "../../_shared/demo.js";
+import { decryptCnicPhoto } from "../../_shared/identification.js";
 
 type AdminEnv = {
   SUPABASE_URL:string;
+  IDENTIFICATION_KEY?:string;
   SUPABASE_SECRET_KEY?:string;
   SUPABASE_SERVICE_ROLE_KEY?:string;
   SUPABASE_PUBLISHABLE_KEY?:string;
@@ -159,8 +161,16 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
         const {notes}=await readBody();requireValue(typeof notes==="string" && notes.length<=4000,"Notes are too long.");
         await rest("/rest/v1/registrations?id=eq."+rowId,"PATCH",{notes});return json({ok:true});
       }
+      if(request.method==="GET" && action==="cnic-photo"){
+        const [entry]=await read("registrations?id=eq."+rowId+"&delete_after=gt."+encodeURIComponent(new Date().toISOString())+"&select=cnic_photo_cipher");
+        if(typeof entry?.cnic_photo_cipher!=="string") throw new Failure(404,"CNIC photo is unavailable.");
+        if(!env.IDENTIFICATION_KEY) throw new Failure(503,"CNIC photo is unavailable.");
+        const photo=await decryptCnicPhoto(env.IDENTIFICATION_KEY,entry.cnic_photo_cipher);
+        await rest("/rest/v1/audit_log","POST",{administrator_id:id,registration_id:rowId,action:"view_cnic_photo"});
+        return new Response(photo,{headers:{"Content-Type":photo.type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Cross-Origin-Resource-Policy":"same-origin"}});
+      }
       if(request.method==="GET" && (!action || action==="receipt")){
-        const columns=action?"receipt_path":listColumns+",phone,identification_mask,university_name,team_name,team_members,transaction_id,notes,consent_at,referral,tmuc_referral_discount";
+        const columns=action?"receipt_path":listColumns+",phone,id_mode,identification_mask,university_name,team_name,team_members,transaction_id,notes,consent_at,referral,tmuc_referral_discount";
         const [entry]=await read("registrations?id=eq."+rowId+"&select="+columns);
         if(!entry)throw new Failure(404,"Registration not found.");
         if(!action)return json(entry);

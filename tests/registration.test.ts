@@ -27,7 +27,7 @@ test('registration, capacity, reconciliation and retention through PostgreSQL',a
   function entry(game=games[0]){
     const form=new FormData(), uid=crypto.randomUUID()
     const fields={idempotency_key:uid,game_id:game.id,full_name:'Sample Player',email:uid+'@example.invalid',
-      identification:'TEST-77',id_mode:'student_id',university_affiliation:'tmuc',transaction_id:uid.slice(0,8),
+      identification:'TEST-77',id_mode:'student_id',university_affiliation:'tmuc',transaction_id:uid.slice(0,8),phone:'03000000000',
       fee_pkr:'500',consent:'true',turnstile_token:'valid-fixture',privacy_notice:'Test policy',easypaisa_number:'03000000000',account_holder:'Test fixture'}
     for(const [name,value] of Object.entries(fields))form.set(name,value)
     form.set('receipt',new Blob([Uint8Array.from(jpg)],{type:'image/jpeg'}),'sample.jpg')
@@ -61,6 +61,7 @@ test('registration, capacity, reconciliation and retention through PostgreSQL',a
     const f=entry(); f.set(key,value); assert.equal((await submit(f)).status,422,key)
   }
   const missing=entry();missing.delete('receipt');assert.equal((await submit(missing)).status,422)
+  const noPhone=entry();noPhone.delete('phone');assert.equal((await submit(noPhone)).status,422)
   const wrongFee=entry();wrongFee.set('fee_pkr','450');assert.equal((await submit(wrongFee)).code,'changed')
   const badType=entry();badType.set('receipt',new Blob(['hello'],{type:'image/png'}),'a.png')
   assert.equal((await submit(badType)).code,'receipt')

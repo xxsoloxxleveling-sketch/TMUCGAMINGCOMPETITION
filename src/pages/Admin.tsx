@@ -5,7 +5,7 @@ import "../styles/admin.css";
 type Game={id:string;name:string;platform:string|null;format:string|null;capacity:number|null;fee_pkr:number|null;team_size:number|null;registration_open:boolean;registrations:number};
 type Settings=Record<string,string|number|boolean|null>;
 type Overview={total:number;pending:number;confirmed:number;rejected:number;games:Game[];settings:Settings};
-type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string;referral?:string;tmuc_referral_discount?:boolean};
+type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;id_mode?:string;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string;referral?:string;tmuc_referral_discount?:boolean};
 const affiliation:Record<string,string>={tmuc:"TMUC Abbottabad",other:"Another university or college",none:"No university affiliation"};
 const money=(v:number|null)=>v===null?"To be announced":new Intl.NumberFormat("en-PK",{style:"currency",currency:"PKR",maximumFractionDigits:0}).format(v);
 const registrationStatus=(value:string)=>({pending:"Awaiting review",confirmed:"Approved",rejected:"Rejected"}[value]??value);
@@ -43,12 +43,20 @@ function Detail({entry,call,close,refresh}:{entry:Entry;call:Call;close:()=>void
   const [notes,setNotes]=useState(entry.notes??"");const [checked,setChecked]=useState(false);
   const [referralChecked,setReferralChecked]=useState(false);
   const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");
+  const [photo,setPhoto]=useState<Blob|null>(null);const [photoUrl,setPhotoUrl]=useState("");
+  useEffect(()=>{
+    if(!photo){setPhotoUrl("");return}
+    const url=URL.createObjectURL(photo);setPhotoUrl(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[photo]);
   async function act(action:string){
     setBusy(true);setMessage("");
     try{
       const base="entry/"+entry.id+"/";
       if(action==="receipt"){
         const {url}=await (await call(base+"receipt")).json();setReceipt(url);
+      }else if(action==="cnic-photo"){
+        setPhoto(await (await call(base+"cnic-photo")).blob());
       }else if(action==="notes"){await call(base+"notes","PATCH",{notes});setMessage("Notes saved.")}
       else {
         if(action==="rejected"&&!window.confirm(`Reject ${entry.full_name}'s registration? This releases the reserved game capacity.`))return;
@@ -60,6 +68,7 @@ function Detail({entry,call,close,refresh}:{entry:Entry;call:Call;close:()=>void
   return <section className="panel detail" aria-label="Registration details"><button className="secondary" onClick={close}>Back to entries</button><h2>{entry.full_name}</h2>
     <dl>{Object.entries({"Reference":entry.reference,"Registration status":registrationStatus(entry.status),"Payment status":paymentStatus(entry.payment_status),"Submitted":dateTime(entry.created_at),"Consent recorded":dateTime(entry.consent_at),"Email":entry.email,"Phone":entry.phone,"Identification":entry.identification_mask,"Affiliation":affiliation[entry.university_affiliation]??entry.university_affiliation,"Institution":entry.university_name,"TMUC student reference":entry.referral,"Team":entry.team_name,"Members":entry.team_members?.join(", "),"Transaction ID":entry.transaction_id,"Expected amount":money(entry.payment_amount)}).filter(([,v])=>v).map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
     <button disabled={busy} className="secondary" onClick={()=>act("receipt")}>Request receipt link</button>{receipt&&<p><a href={receipt} target="_blank" rel="noreferrer">Open private receipt (valid for 60 seconds)</a></p>}
+    {entry.id_mode==="full_cnic" && <div><button disabled={busy} className="secondary" onClick={()=>photo?setPhoto(null):void act("cnic-photo")}>{photo?"Hide CNIC photo":"View CNIC photo"}</button>{photoUrl&&photo&&<p><img src={photoUrl} alt="Player’s CNIC photo" style={{maxWidth:"100%",maxHeight:"28rem"}}/></p>}</div>}
     <label>Internal notes<textarea value={notes} onChange={e=>setNotes(e.target.value)} maxLength={4000} placeholder="Add a reason or follow-up for the organiser team."/></label><button disabled={busy} className="secondary" onClick={()=>act("notes")}>Save notes</button>
     <p className="review-guidance">Approving verifies the payment and confirms the registration. Rejection releases the reserved game capacity.</p>
     <label className="tick"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>I verified the transaction ID and amount against the Easypaisa account records.</label>
