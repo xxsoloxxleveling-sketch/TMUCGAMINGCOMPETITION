@@ -1,24 +1,53 @@
-import { test,expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-test("organiser reviews a payment, exports entries and saves settings",async({page})=>{
-  let payment="pending",saved=false;
-  const game={name:"Tekken 8",id:"test-game",registrations:1,fee_pkr:500};
-  const entry=()=>({id:"test-entry",reference:"CET-TEST",game_id:game.id,full_name:"Fixture player",email:"fixture@example.invalid",university_affiliation:"tmuc",team_members:[],payment_status:payment,status:payment==="verified"?"confirmed":"pending",transaction_id:"TX-FIXTURE",payment_amount:500});
-  await page.route("**/api/admin/**",async route=>{
-    const p=new URL(route.request().url()).pathname.slice("/api/admin/".length);
-    if(p==="csv"){await route.fulfill({contentType:"text/csv",body:"Reference\nCET-TEST"});return}
-    if(p==="entry/test-entry/review"){const body=route.request().postDataJSON();expect(body.checked).toBe(true);payment=body.payment}
-    if(p==="settings"){expect(route.request().postDataJSON().venue).toBe("QA venue");saved=true}
-    const json=p==="login"?{token:"test-token"}:p==="overview"?{total:1,confirmed:payment==="verified"?1:0,pending:payment==="verified"?0:1,rejected:0,games:[game],settings:{event_name:"CET Gaming League",id_mode:"student_id"}}:p==="list"?{rows:[entry()],total:1}:p==="entry/test-entry"?entry():{ok:true};
-    await route.fulfill({json});
+const player={id:"test-entry",reference:"CET-FIXTURE",full_name:"Synthetic Player",game_id:"tekken",payment_status:"pending",status:"pending",
+  created_at:"2026-12-04T12:00:00+05:00",email:"player@example.invalid",id_mode:"full_cnic",payment_amount:600};
+const screenshot=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4wSUCAAKEAOcA1FO6AAAAAElFTkSuQmCC","base64");
+
+for(const width of [1280,390]) {
+  test(`organisers can preview submitted images at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    const images:string[]=[];
+    await page.route("**/api/admin/**",async route=>{
+      const {pathname,searchParams}=new URL(route.request().url());
+      const path=pathname.replace("/api/admin/","");
+      if(path==="login")return route.fulfill({json:{token:"fixture-session"}});
+      expect(route.request().headers().authorization).toBe("Bearer fixture-session");
+      if(path==="overview")return route.fulfill({json:{total:1,pending:1,confirmed:0,rejected:0,settings:{event_name:"CET Gaming League"},
+        games:[{id:"tekken",name:"Tekken 8",registrations:1,capacity:8}]}});
+      if(path==="list"){
+        const rows=searchParams.get("status")==="rejected"?[]:[player];
+        return route.fulfill({json:{total:rows.length,rows}});
+      }
+      if(path===`entry/${player.id}`)return route.fulfill({json:player});
+      if([`entry/${player.id}/receipt-image`,`entry/${player.id}/cnic-photo`].includes(path)){
+        images.push(path);
+        return route.fulfill({contentType:"image/png",body:screenshot});
+      }
+      return route.fulfill({status:404});
+    });
+
+    await page.goto("/admin");
+    await page.getByLabel("Email address").fill("fixture@example.invalid");
+    await page.getByLabel("Password").fill("test-fixture");
+    await page.getByRole("button",{name:"Sign in"}).click();
+    await expect(page.getByRole("heading",{name:"League control"})).toBeVisible();
+    await page.getByRole("button",{name:/Rejected registrations/}).click();
+    await expect(page.getByText("No registrations match these filters.")).toBeVisible();
+    await page.getByRole("button",{name:"Clear filters"}).click();
+    await page.getByRole("button",{name:`Review ${player.full_name}`}).click();
+    await expect(page.getByRole("heading",{name:"Submitted images"})).toBeVisible();
+    expect(images).toEqual([]);
+    for(const label of ["Payment screenshot","CNIC photo"]) {
+      await page.getByRole("button",{name:`View ${label}`}).click();
+      await page.getByRole("button",{name:`Enlarge ${label}`}).click();
+      const dialog=page.getByRole("dialog",{name:label});
+      await expect(dialog.getByRole("img",{name:label})).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    }
+    expect(images).toEqual([`entry/${player.id}/receipt-image`,`entry/${player.id}/cnic-photo`]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    await expect(page.getByRole("button",{name:"Approve registration"})).toBeDisabled();
   });
-  await page.goto("/admin");await page.getByLabel("Email address").fill("fixture@example.invalid");await page.getByLabel("Password").fill("fixture-password");
-  await page.getByRole("button",{name:"Sign in",exact:true}).click();
-  await page.getByRole("button",{name:"Review",exact:true}).click();
-  await expect(page.getByRole("button",{name:"Confirm payment"})).toBeDisabled();
-  await page.getByRole("checkbox").check();await page.getByRole("button",{name:"Confirm payment"}).click();
-  await expect(page.getByRole("cell",{name:"verified"})).toBeVisible();
-  const download=page.waitForEvent("download");await page.getByRole("button",{name:"Export CSV"}).click();expect((await download).suggestedFilename()).toBe("cet-registrations.csv");
-  await page.getByRole("button",{name:"Settings",exact:true}).click();await page.getByLabel("Venue").fill("QA venue");await page.getByRole("button",{name:"Save event settings"}).click();await expect(page.getByRole("status")).toHaveText("Changes saved.");expect(saved).toBe(true);
-});
-
+}

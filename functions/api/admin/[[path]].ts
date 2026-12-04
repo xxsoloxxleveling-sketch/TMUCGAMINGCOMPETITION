@@ -14,6 +14,10 @@ type Row = Record<string, unknown>;
 type AdminContext = {request:Request;env:AdminEnv;params:Record<string,string|string[]>};
 class Failure extends Error { constructor(readonly status:number,message:string){super(message)} }
 const json = (data:unknown,status=200) => Response.json(data,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
+const privateImage = (body:BodyInit,type:string) => new Response(body,{headers:{
+  "Content-Type":type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff",
+  "Referrer-Policy":"no-referrer","Cross-Origin-Resource-Policy":"same-origin",
+}});
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const listColumns = "id,reference,full_name,email,game_id,university_affiliation,payment_amount,payment_status,status,created_at";
 const eventColumns = "event_name,event_date,venue,registration_deadline,easypaisa_number,account_holder,contact_number,rules,privacy_notice,registration_open,id_mode,identification_approved,privacy_approved,retention_days,tmuc_referral_fee_pkr";
@@ -161,23 +165,35 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
         const {notes}=await readBody();requireValue(typeof notes==="string" && notes.length<=4000,"Notes are too long.");
         await rest("/rest/v1/registrations?id=eq."+rowId,"PATCH",{notes});return json({ok:true});
       }
+      const unexpiredEntry="registrations?id=eq."+rowId+"&delete_after=gt."+encodeURIComponent(new Date().toISOString());
       if(request.method==="GET" && action==="cnic-photo"){
-        const [entry]=await read("registrations?id=eq."+rowId+"&delete_after=gt."+encodeURIComponent(new Date().toISOString())+"&select=cnic_photo_cipher");
+        const [entry]=await read(unexpiredEntry+"&select=cnic_photo_cipher");
         if(typeof entry?.cnic_photo_cipher!=="string") throw new Failure(404,"CNIC photo is unavailable.");
         if(!env.IDENTIFICATION_KEY) throw new Failure(503,"CNIC photo is unavailable.");
         const photo=await decryptCnicPhoto(env.IDENTIFICATION_KEY,entry.cnic_photo_cipher);
         await rest("/rest/v1/audit_log","POST",{administrator_id:id,registration_id:rowId,action:"view_cnic_photo"});
-        return new Response(photo,{headers:{"Content-Type":photo.type,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Cross-Origin-Resource-Policy":"same-origin"}});
+        return privateImage(photo,photo.type);
       }
-      if(request.method==="GET" && (!action || action==="receipt")){
-        const columns=action?"receipt_path":listColumns+",phone,id_mode,identification_mask,university_name,team_name,team_members,transaction_id,notes,consent_at,referral,tmuc_referral_discount";
-        const [entry]=await read("registrations?id=eq."+rowId+"&select="+columns);
-        if(!entry)throw new Failure(404,"Registration not found.");
-        if(!action)return json(entry);
-        const path=String(entry.receipt_path).split("/").map(encodeURIComponent).join("/");
+      if(request.method==="GET" && (action==="receipt" || action==="receipt-image")){
+        const [entry]=await read(unexpiredEntry+"&select=receipt_path");
+        if(typeof entry?.receipt_path!=="string") throw new Failure(404,"Payment screenshot is unavailable.");
+        const path=entry.receipt_path.split("/").map(encodeURIComponent).join("/");
+        if(action==="receipt-image"){
+          const image=await rest("/storage/v1/object/authenticated/receipts/"+path);
+          const type=image.headers.get("Content-Type")?.split(";")[0];
+          if(!image.body || (type!=="image/jpeg" && type!=="image/png")) throw new Failure(415,"Payment screenshot format is unavailable.");
+          await rest("/rest/v1/audit_log","POST",{administrator_id:id,registration_id:rowId,action:"view_payment_screenshot"});
+          return privateImage(image.body,type);
+        }
         const res=await rest("/storage/v1/object/sign/receipts/"+path,"POST",{expiresIn:60});
         const {signedURL}=await res.json() as {signedURL:string};
         return json({url:base+"/storage/v1"+signedURL});
+      }
+      if(request.method==="GET" && !action){
+        const columns=listColumns+",phone,id_mode,identification_mask,university_name,team_name,team_members,transaction_id,notes,consent_at,referral,tmuc_referral_discount";
+        const [entry]=await read("registrations?id=eq."+rowId+"&select="+columns);
+        if(!entry)throw new Failure(404,"Registration not found.");
+        return json(entry);
       }
     }
     return json({error:"Route unavailable."},404);

@@ -8,11 +8,45 @@ function run(path:string,method="GET",body?:unknown,token="fixture-session"){
 }
 test("administrator actions require an authenticated allowlisted account",async t=>{
   const fake=t.mock.method(globalThis,"fetch",async (url:RequestInfo|URL)=>Response.json(String(url).endsWith("/auth/v1/user")?{id:admin}:[]));
-  for(const path of ["overview","list","csv","entry/"+admin,"entry/"+admin+"/receipt","settings","games/"+admin,"entry/"+admin+"/review"]){
+  for(const path of ["overview","list","csv","entry/"+admin,"entry/"+admin+"/receipt","entry/"+admin+"/receipt-image","entry/"+admin+"/cnic-photo","settings","games/"+admin,"entry/"+admin+"/review"]){
     assert.equal((await run(path)).status,403);
   }
   assert.equal((await run("list","GET",undefined,"")).status,401);
   assert.ok(fake.mock.calls.every(c=>!String(c.arguments[0]).includes("registrations")));
+});
+test("payment preview fetches a private unexpired image and avoids caching",async t=>{
+  let expired=false;
+  let storageReads=0;
+  const audit:unknown[]=[];
+  const fixture=new Uint8Array([1,2,3]);
+  t.mock.method(globalThis,"fetch",async (url:RequestInfo|URL,init?:RequestInit)=>{
+    const {pathname,searchParams}=new URL(String(url));
+    if(pathname.endsWith("/user"))return Response.json({id:admin});
+    if(pathname.endsWith("/admin_users"))return Response.json([{user_id:admin}]);
+    if(pathname.endsWith("/registrations")){
+      assert.match(searchParams.get("delete_after")??"",/^gt\./);
+      assert.equal(searchParams.get("select"),"receipt_path");
+      return Response.json(expired?[]:[{receipt_path:"synthetic.png"}]);
+    }
+    if(pathname.endsWith("/audit_log")){
+      audit.push(JSON.parse(init?.body as string));
+      return new Response(null,{status:201});
+    }
+    assert.equal(pathname,"/storage/v1/object/authenticated/receipts/synthetic.png");
+    storageReads++;
+    return new Response(fixture,{headers:{"Content-Type":"image/png"}});
+  });
+  const path="entry/"+admin+"/receipt-image";
+  assert.equal((await run(path,"GET",undefined,"")).status,401);
+  const image=await run(path);
+  assert.equal(image.status,200);
+  assert.equal(image.headers.get("cache-control"),"private, no-store");
+  assert.equal(image.headers.get("cross-origin-resource-policy"),"same-origin");
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()),fixture);
+  assert.deepEqual(audit,[{administrator_id:admin,registration_id:admin,action:"view_payment_screenshot"}]);
+  expired=true;
+  assert.equal((await run(path)).status,404);
+  assert.equal(storageReads,1);
 });
 test("allowlisted admin can review verified transactions and retrieve a short-lived receipt link",async t=>{
   const operations:unknown[]=[];
