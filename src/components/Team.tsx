@@ -15,7 +15,7 @@ export default function Team() {
       </div>
       <div className="team-card-label">
         <p>Team head</p>
-        <h3 id="team-lead-name">Jazib e Nap</h3>
+        <h3 id="team-lead-name">Jazib e Nazar</h3>
         <span className="team-lead-role">POC CET</span>
       </div>
     </article>
