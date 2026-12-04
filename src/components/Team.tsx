@@ -9,6 +9,16 @@ const members = [
 export default function Team() {
   return <section id="team" className="cet-team cet-wrap" aria-labelledby="team-title">
     <h2 id="team-title">Meet the team</h2>
+    <article className="team-card team-lead" aria-labelledby="team-lead-name">
+      <div className="team-portrait">
+        <img src="/crew/jazib.png" width="32" height="32" alt="" loading="lazy"/>
+      </div>
+      <div className="team-card-label">
+        <p>Team head</p>
+        <h3 id="team-lead-name">Jazib e Nap</h3>
+        <span className="team-lead-role">POC CET</span>
+      </div>
+    </article>
     <ul className="team-grid">
       {members.map((member, index) => <li className={`team-card team-${member.palette}`} key={member.portrait}>
         <div className="team-portrait">
