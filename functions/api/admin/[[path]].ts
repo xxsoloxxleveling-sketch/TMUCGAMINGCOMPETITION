@@ -85,8 +85,11 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     if((route==="list"||route==="csv") && request.method==="GET"){
       const q=origin.searchParams;
       const filters=new URLSearchParams({select:listColumns,order:"created_at.desc,id.desc"});
-      for(const name of ["game_id","university_affiliation","payment_status"]){
-        const v=q.get(name);if(v){requireValue(/^[a-zA-Z0-9_-]{1,64}$/.test(v),"Invalid filter.");filters.set(name,"eq."+v)}
+      for(const name of ["game_id","university_affiliation","payment_status","status"]){
+        const v=q.get(name);if(v){requireValue(/^[a-zA-Z0-9_-]{1,64}$/.test(v),"Invalid filter.");
+          if(name==="status")requireValue(["pending","confirmed","rejected"].includes(v),"Invalid review status.");
+          if(name==="payment_status")requireValue(["pending","verified","rejected"].includes(v),"Invalid payment status.");
+          filters.set(name,"eq."+v)}
       }
       const needle=(q.get("q")??"").replace(/[^\p{L}\p{N} @.-]/gu,"").slice(0,120);
       if(needle) filters.set("or","("+["reference","full_name","email"].map(c=>c+'.ilike."*'+needle+'*"').join(",")+")");
@@ -147,5 +150,4 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     return json({error:"Route unavailable."},404);
   }catch(e){return json({error:e instanceof Failure?e.message:"Administrator service unavailable."},e instanceof Failure?e.status:503)}
 }
-
 

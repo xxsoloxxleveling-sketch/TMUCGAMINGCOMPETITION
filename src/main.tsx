@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/barlow/latin-400.css";
 import "@fontsource/barlow/latin-600.css";
@@ -8,8 +8,26 @@ import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/press-start-2p/latin-400.css";
 import "./styles/base.css";
 
-const Page = /^\/admin(?:\/|$)/.test(location.pathname)
-  ? lazy(() => import("./pages/Admin"))
-  : lazy(() => import("./pages/Public"));
+const loadPage = /^\/admin(?:\/|$)/.test(location.pathname)
+  ? () => import("./pages/Admin")
+  : () => import("./pages/Public");
 
-createRoot(document.getElementById("root")!).render(<React.StrictMode><Suspense fallback={<p role="status">Loading CET Gaming League…</p>}><Page /></Suspense></React.StrictMode>);
+const Page = lazy(() => loadPage().catch(() => ({ default: PageLoadError })));
+
+function PageLoadError() {
+  return <main className="page-load-error">
+    <h1>CET Gaming League could not load</h1>
+    <button type="button" onClick={() => location.reload()}>Reload page</button>
+  </main>;
+}
+
+function LoadedPage() {
+  useLayoutEffect(() => {
+    document.getElementById("arcade-boot")?.remove();
+  }, []);
+  return <Page />;
+}
+
+createRoot(document.getElementById("root")!).render(
+  <React.StrictMode><Suspense fallback={null}><LoadedPage /></Suspense></React.StrictMode>,
+);

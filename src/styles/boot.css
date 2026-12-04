@@ -1,0 +1,87 @@
+#arcade-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f3ede1;
+  color: #f3ede1;
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+}
+
+.boot-cabinet {
+  box-sizing: border-box;
+  width: min(100%, 340px);
+  padding: 12px 12px 20px;
+  border: 3px solid #191919;
+  background: #211d25;
+  box-shadow: 6px 6px #191919;
+  text-align: center;
+}
+
+.boot-screen {
+  display: grid;
+  place-items: center;
+  min-height: 124px;
+  background: repeating-linear-gradient(0deg, #292230 0 2px, #231d2a 2px 4px);
+  border: 2px solid #543749;
+}
+
+.boot-joystick {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(#ff8244 0 43%, #ffd88d 43% 71%, #b96445 71% 86%, #ff8244 86%);
+  clip-path: polygon(31% 0, 69% 0, 69% 9%, 78% 9%, 78% 34%, 69% 34%, 69% 43%,
+    55% 43%, 55% 70%, 89% 70%, 89% 79%, 100% 79%, 100% 100%, 0 100%, 0 79%,
+    11% 79%, 11% 70%, 45% 70%, 45% 43%, 31% 43%, 31% 34%, 22% 34%, 22% 9%, 31% 9%);
+}
+
+.boot-joystick::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 18px;
+  width: 9px;
+  height: 4px;
+  background: #ffe8ae;
+}
+
+.boot-cabinet p {
+  margin: 18px 0 14px;
+  font-size: .65rem;
+  line-height: 1.8;
+  text-transform: uppercase;
+}
+
+.boot-pixels {
+  --pixel: 13px;
+  position: relative;
+  width: calc(8 * var(--pixel));
+  height: 8px;
+  margin-inline: auto;
+  background: repeating-linear-gradient(90deg, #665362 0 9px, transparent 9px var(--pixel));
+}
+
+.boot-pixels span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 9px;
+  background: #ff8244;
+  box-shadow: 0 0 7px #ff601c80;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boot-joystick { animation: boot-sprite 800ms steps(2, end) infinite alternate; }
+  .boot-pixels span { animation: boot-track 780ms steps(7, end) infinite alternate; }
+}
+
+@keyframes boot-sprite {
+  from { transform: translateY(2px) scale(1.13); }
+  to { transform: translateY(-6px) scale(1.13); }
+}
+
+@keyframes boot-track {
+  to { transform: translateX(calc(7 * var(--pixel))); }
+}

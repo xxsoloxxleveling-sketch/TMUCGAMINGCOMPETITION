@@ -25,32 +25,16 @@ body{margin:0}
 .cet .cet-button:active,.cet .game-select:active{transform:translate(1px,2px)}
 .cet .nav-cta{min-height:40px;font-size:1.08rem;padding:0 21px}
 .cet-menu{display:none}
-.cet-hero{display:grid;grid-template-columns:1fr 1.04fr;align-items:center;gap:clamp(28px,4.2vw,78px);padding-block:clamp(40px,4.6vw,76px)}
-.cet-kicker,.game-type,.hero-art figcaption,.event-strip,.game-meta,.event-facts dt{font:700 .79rem/1.5 var(--cet-mono);letter-spacing:.07em;text-transform:uppercase}
+.cet-kicker,.game-type,.event-strip,.game-meta,.event-facts dt{font:700 .79rem/1.5 var(--cet-mono);letter-spacing:.07em;text-transform:uppercase}
 .cet-kicker{margin:0 0 12px;display:flex;align-items:center;gap:11px}
 .mini-steps{display:inline-block;width:21px;height:12px;background:repeating-linear-gradient(120deg,transparent 0 3px,var(--cet-orange) 3px 7px);clip-path:polygon(30% 0,100% 0,70% 100%,0 100%)}
-.hero-kicker{margin-bottom:clamp(16px,1.6vw,27px)}
 .cet h1,.cet h2,.cet h3,.cet p,.cet figure,.cet dl,.cet dd{margin-block-start:0}
-.cet h1,.cet h2,.cet h3,.hero-tag{font-family:var(--cet-display);text-transform:uppercase}
-.cet h1{font-size:clamp(5.2rem,8.4vw,9rem);font-weight:900;line-height:.78;letter-spacing:-.035em;margin-bottom:clamp(19px,1.65vw,28px);white-space:nowrap}
-.cet h1 em{font-style:normal;color:#df4d0e}
-.title-stripes{width:.8em;height:.55em;margin-left:.12em;position:relative;display:inline-block;background:repeating-linear-gradient(116deg,transparent 0 12%,var(--cet-orange) 12% 23%);clip-path:polygon(33% 0,100% 0,67% 100%,0 100%)}
-.hero-tag{font-size:clamp(1.6rem,2vw,2.3rem);font-weight:800;line-height:1;letter-spacing:.015em;margin-bottom:10px}
-.hero-intro,.entry-intro{font-size:1.12rem;color:#4b473f;margin-bottom:0}
-.hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:clamp(14px,2vw,32px);margin-top:clamp(20px,2.1vw,38px)}
+.cet h1,.cet h2,.cet h3{font-family:var(--cet-display);text-transform:uppercase}
+.entry-intro{font-size:1.12rem;color:#4b473f;margin-bottom:0}
 .cet .cet-text-link{font:800 1.03rem/1.1 var(--cet-display);text-transform:uppercase;letter-spacing:.045em;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1.5px;background:none;border:0}
-.hero-art{margin:0;position:relative;background:#1c1920;border:3px solid var(--cet-ink);box-shadow:6px 6px 0 var(--cet-ink)}
-.hero-art:before,.hero-art:after{content:"";position:absolute;z-index:1;top:7px;width:10px;height:10px;border-top:2px solid #f3ede1;pointer-events:none}
-.hero-art:before{left:7px;border-left:2px solid #f3ede1}
-.hero-art:after{right:7px;border-right:2px solid #f3ede1}
-.hero-screen,.game-art{overflow:hidden;line-height:0}
-.hero-screen canvas,.game-art canvas{max-width:100%;display:block}
-.hero-art figcaption{display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--cet-paper);background:var(--cet-ink);margin:0;padding:8px 12px 6px;font-size:.72rem;line-height:1.2;letter-spacing:.14em}
-.hero-art figcaption>span:first-child{display:flex;gap:8px;align-items:center}
-.hero-art figcaption button{padding:3px 0 3px 8px;border:0;color:inherit;background:transparent;font:inherit;letter-spacing:.09em;text-transform:uppercase}
-.hero-art figcaption button:hover{text-decoration:underline;text-underline-offset:3px}
-.hero-art figcaption b{color:var(--cet-gold);margin-right:8px}
-.hero-art figcaption i,.game-meta i{display:inline-block;width:7px;height:7px;background:var(--cet-orange)}
+.game-art{overflow:hidden;line-height:0}
+.game-art canvas{max-width:100%;display:block}
+.game-meta i{display:inline-block;width:7px;height:7px;background:var(--cet-orange)}
 .event-strip{background:var(--cet-ink);color:var(--cet-paper);font-size:.82rem;letter-spacing:.035em}
 .strip-inner{display:flex;gap:24px;justify-content:space-between;align-items:center;min-height:49px}
 .strip-inner>span{display:flex;align-items:center;gap:12px}
@@ -79,6 +63,7 @@ body{margin:0}
 .cet-info h2,.cet-rules h2{margin-bottom:0}
 .event-facts{display:grid;gap:0;margin:0}
 .event-facts div,.fee-summary div,.entry-success dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:20px;border-bottom:1px solid #514e47;padding:13px 0}
+.cet .event-facts a{text-decoration:underline;text-underline-offset:3px}
 .event-facts div:first-child{padding-top:0}
 .event-facts dt{color:#ffc5a8}
 .event-facts dd,.fee-summary dd,.entry-success dd{margin:0;text-align:right;font-weight:600}
@@ -135,12 +120,6 @@ body{margin:0}
 @media(max-width:900px){
   .cet-nav-inner{gap:20px}
   .cet-nav nav{gap:15px}
-  .cet-hero{gap:25px;grid-template-columns:.98fr 1.02fr}
-  .cet h1{font-size:clamp(4.4rem,8.6vw,5.3rem)}
-  .hero-tag{font-size:1.55rem}
-  .hero-intro{font-size:1rem}
-  .hero-actions{gap:16px}
-  .hero-actions .cet-button{padding:0 19px}
   .strip-inner{gap:12px}
   .strip-inner>span{gap:8px}
 }
@@ -154,12 +133,6 @@ body{margin:0}
   .cet-menu span{height:2px;background:var(--cet-ink);width:17px}
   .cet-brand span{font-size:1.22rem}
   .cet-mark{width:35px;height:32px}
-  .cet-hero{grid-template-columns:1fr;gap:30px;padding-block:34px}
-  .cet h1{font-size:clamp(4.7rem,14.9vw,7.4rem)}
-  .hero-tag{font-size:1.8rem}
-  .hero-art{margin-right:5px}
-  .hero-kicker{margin-bottom:18px}
-  .hero-actions{margin-top:21px;gap:22px}
   .strip-inner{min-height:64px;gap:9px}
   .strip-inner>span{flex-direction:column;align-items:flex-start;gap:1px;font-size:.71rem}
   .strip-inner b{font-size:.65rem}
@@ -176,8 +149,5 @@ body{margin:0}
 }
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
-  .hero-art figcaption button{display:none}
   .cet *, .cet *:before,.cet *:after{transition:none!important;animation:none!important}
 }
-
-.hero-art .pause-icon,.hero-art .play-icon{display:inline-block;width:8px;height:9px}.hero-art .pause-icon{border-inline:2px solid currentColor}.hero-art .play-icon{width:0;border-block:5px solid transparent;border-left:8px solid currentColor}

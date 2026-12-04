@@ -13,14 +13,14 @@ export default function ArcadeScene({scene,className,paused=false}:{scene:World;
   if(!ctx){setFailed(true);return}
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
   ctx.imageSmoothingEnabled=false;
-  let time=world.posterTime,visible=!('IntersectionObserver' in window),stop:(()=>void)|undefined;
+  let time=world.startTime ?? world.posterTime,visible=!('IntersectionObserver' in window),stop:(()=>void)|undefined;
   const draw=()=>drawFrame(ctx,scene,time);
   const sync=()=>{
     stop?.();stop=undefined;
-    if(paused||motion.matches){time=world.posterTime;draw();return}
+    if(paused||motion.matches){drawFrame(ctx,scene,world.posterTime);return}
     if(visible)stop=animate(dt=>{time+=dt;draw()});
   };
-  draw();
+  drawFrame(ctx,scene,world.posterTime);
   const observer=typeof IntersectionObserver==='undefined'?undefined:new IntersectionObserver(entries=>{
    visible=entries[0]?.isIntersecting??false;sync();
   });

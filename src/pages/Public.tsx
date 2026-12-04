@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeScene from '../animations/ArcadeScene'
+import Hero from '../components/Hero'
+import Team from '../components/Team'
 import PlayerEntry from '../components/registration/PlayerEntry'
-import { available, closedConfig, formatDate, formatFee, lineUp, type EventConfig } from '../lib/publicEvent'
+import { available, closedConfig, eventNotices, formatDate, formatFee, lineUp, type EventConfig } from '../lib/publicEvent'
 import '../styles/public.css'
+import '../styles/hero.css'
 
 function Mark() {
   return <svg className="cet-mark" width="46" height="40" viewBox="0 0 46 40" aria-hidden="true">
@@ -13,7 +16,7 @@ function Mark() {
 function Brand() {
   return <a className="cet-brand" href="#top" aria-label="CET Gaming League home"><Mark/><span>CET GAMING<br/>LEAGUE</span></a>
 }
-const links = [['Games', 'games'], ['Event info', 'event-info'], ['Registration', 'registration'], ['Rules', 'rules']]
+const links = [['Games', 'games'], ['Event info', 'event-info'], ['Registration', 'registration'], ['Team', 'team'], ['Rules', 'rules']]
 function Header() {
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -51,24 +54,12 @@ export default function Public() {
     select.current?.focus({preventScroll: true})
   },[])
   const {settings,games} = config
+  const contact = settings.contact_number || eventNotices.contact
   return <div className="cet" id="top">
     <a className="cet-skip" href="#main">Skip to content</a>
     <Header/>
     <main id="main">
-      <section className="cet-hero cet-wrap" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <p className="cet-kicker hero-kicker"><span className="mini-steps" aria-hidden="true"/>TMUC Abbottabad presents</p>
-          <h1 id="hero-title">CET GAMING<br/><em>LEAGUE</em><span className="title-stripes" aria-hidden="true"/></h1>
-          <p className="hero-tag">Insert skill. Win glory.</p>
-          <p className="hero-intro">Four games. One arena. Your next challenge.</p>
-          <div className="hero-actions"><a href="#registration" className="cet-button">Register now</a><a className="cet-text-link" href="#games">Explore the games</a></div>
-        </div>
-        <figure className="hero-art">
-          <div className="hero-screen"><ArcadeScene scene="hero" paused={motionPaused}/></div>
-          <figcaption><span><i aria-hidden="true"/> CET ARCADE</span><button type="button" onClick={() => setMotionPaused(v => !v)}
-            aria-label={motionPaused ? 'Play all arcade animations' : 'Pause all arcade animations'}><b className={motionPaused ? 'play-icon' : 'pause-icon'} aria-hidden="true"/>{motionPaused ? 'Play' : 'Pause'}</button></figcaption>
-        </figure>
-      </section>
+      <Hero motionPaused={motionPaused} onToggleMotion={() => setMotionPaused(value => !value)}/>
       <aside className="event-strip" aria-label="Tournament at a glance"><div className="cet-wrap strip-inner">
         <span><b>Organiser</b> TMUC Abbottabad</span><i aria-hidden="true"/>
         <span><b>Lineup</b> Four games</span><i aria-hidden="true"/>
@@ -97,13 +88,17 @@ export default function Public() {
           <div><dt>Event date</dt><dd>{formatDate(settings.event_date)}</dd></div>
           <div><dt>Venue</dt><dd>{settings.venue || 'To be announced'}</dd></div>
           <div><dt>Entry deadline</dt><dd>{formatDate(settings.registration_deadline,true)}</dd></div>
-          {settings.contact_number && <div><dt>Organiser contact</dt><dd>{settings.contact_number}</dd></div>}
+          <div><dt>Organiser contact</dt><dd><a href={'tel:' + contact.replace(/[^\d+]/g, '')}>{contact}</a></dd></div>
         </dl>
       </div></section>
       <PlayerEntry config={config} slug={gameSlug} onGame={setGameSlug} selectRef={select} loadError={loadError} reload={() => setRetry(v => v+1)}/>
+      <Team/>
       <section id="rules" className="cet-rules cet-wrap" aria-labelledby="rules-title"><div><p className="cet-kicker"><span className="mini-steps" aria-hidden="true"/>Player handbook</p><h2 id="rules-title">Rules &amp; privacy</h2></div>
-        <div className="rule-list"><details><summary>Tournament rules</summary><p>{settings.rules || 'The organiser will publish tournament rules before registration opens.'}</p></details>
-        <details><summary>Privacy notice</summary><p>{settings.privacy_notice || 'The organiser will publish the identification requirements and privacy notice before registration opens.'}</p></details></div>
+        <div className="rule-list"><details><summary>Tournament rules</summary><p>{settings.rules || eventNotices.rules}</p></details>
+        <details><summary>Privacy and venue entry</summary>
+          {settings.privacy_notice && <p>{settings.privacy_notice}</p>}
+          {!settings.privacy_notice?.includes(eventNotices.venueEntry) && <p>{eventNotices.venueEntry}</p>}
+        </details></div>
       </section>
     </main>
     <footer className="cet-footer"><div className="cet-wrap"><Brand/><span>TMUC Abbottabad</span><a href="/admin">Organiser login</a></div></footer>

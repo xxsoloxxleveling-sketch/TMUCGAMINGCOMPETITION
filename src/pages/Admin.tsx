@@ -4,10 +4,13 @@ import "../styles/admin.css";
 type Game={id:string;name:string;platform:string|null;format:string|null;capacity:number|null;fee_pkr:number|null;team_size:number|null;registration_open:boolean;registrations:number};
 type Settings=Record<string,string|number|boolean|null>;
 type Overview={total:number;pending:number;confirmed:number;rejected:number;games:Game[];settings:Settings};
-type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[]};
+type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string};
 type Call=(route:string,method?:string,body?:unknown)=>Promise<Response>;
 const affiliation:Record<string,string>={tmuc:"TMUC Abbottabad",other:"Another university or college",none:"No university affiliation"};
 const money=(v:number|null)=>v===null?"To be announced":new Intl.NumberFormat("en-PK",{style:"currency",currency:"PKR",maximumFractionDigits:0}).format(v);
+const registrationStatus=(value:string)=>({pending:"Awaiting review",confirmed:"Approved",rejected:"Rejected"}[value]??value);
+const paymentStatus=(value:string)=>({pending:"Payment pending",verified:"Verified",rejected:"Rejected"}[value]??value);
+const dateTime=(value?:string)=>value?new Date(value).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Karachi"}):"Not recorded";
 const errorText=(e:unknown)=>e instanceof Error?e.message:"Service unavailable. Please retry.";
 
 function SettingsForm({overview,call,refresh}:{overview:Overview;call:Call;refresh:()=>void}){
@@ -45,16 +48,20 @@ function Detail({entry,call,close,refresh}:{entry:Entry;call:Call;close:()=>void
       if(action==="receipt"){
         const {url}=await (await call(base+"receipt")).json();setReceipt(url);
       }else if(action==="notes"){await call(base+"notes","PATCH",{notes});setMessage("Notes saved.")}
-      else {await call(base+"review","POST",{payment:action,notes,checked});refresh();close();}
+      else {
+        if(action==="rejected"&&!window.confirm(`Reject ${entry.full_name}'s registration? This releases the reserved game capacity.`))return;
+        await call(base+"review","POST",{payment:action,notes,checked});refresh();close();
+      }
     }catch(e){setMessage(errorText(e))}finally{setBusy(false)}
   }
   const [receipt,setReceipt]=useState("");
   return <section className="panel detail" aria-label="Registration details"><button className="secondary" onClick={close}>Back to entries</button><h2>{entry.full_name}</h2>
-    <dl>{Object.entries({"Reference":entry.reference,"Email":entry.email,"Phone":entry.phone,"Identification":entry.identification_mask,"Affiliation":affiliation[entry.university_affiliation]??entry.university_affiliation,"Institution":entry.university_name,"Team":entry.team_name,"Members":entry.team_members?.join(", "),"Transaction ID":entry.transaction_id,"Expected amount":money(entry.payment_amount),"Payment status":entry.payment_status}).filter(([,v])=>v).map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
+    <dl>{Object.entries({"Reference":entry.reference,"Registration status":registrationStatus(entry.status),"Payment status":paymentStatus(entry.payment_status),"Submitted":dateTime(entry.created_at),"Consent recorded":dateTime(entry.consent_at),"Email":entry.email,"Phone":entry.phone,"Identification":entry.identification_mask,"Affiliation":affiliation[entry.university_affiliation]??entry.university_affiliation,"Institution":entry.university_name,"Team":entry.team_name,"Members":entry.team_members?.join(", "),"Transaction ID":entry.transaction_id,"Expected amount":money(entry.payment_amount)}).filter(([,v])=>v).map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
     <button disabled={busy} className="secondary" onClick={()=>act("receipt")}>Request receipt link</button>{receipt&&<p><a href={receipt} target="_blank" rel="noreferrer">Open private receipt (valid for 60 seconds)</a></p>}
-    <label>Internal notes<textarea value={notes} onChange={e=>setNotes(e.target.value)} maxLength={4000}/></label><button disabled={busy} className="secondary" onClick={()=>act("notes")}>Save notes</button>
-    <label className="tick"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>I matched the transaction ID and amount against the Easypaisa account records.</label>
-    <div className="row"><button disabled={!checked||busy} onClick={()=>act("verified")}>Confirm payment</button><button disabled={busy} className="secondary" onClick={()=>act("rejected")}>Reject payment</button></div><p role="status">{message}</p></section>
+    <label>Internal notes<textarea value={notes} onChange={e=>setNotes(e.target.value)} maxLength={4000} placeholder="Add a reason or follow-up for the organiser team."/></label><button disabled={busy} className="secondary" onClick={()=>act("notes")}>Save notes</button>
+    <p className="review-guidance">Approving verifies the payment and confirms the registration. Rejection releases the reserved game capacity.</p>
+    <label className="tick"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>I verified the transaction ID and amount against the Easypaisa account records.</label>
+    <div className="row"><button disabled={!checked||busy} onClick={()=>act("verified")}>Approve registration</button><button disabled={busy} className="secondary" onClick={()=>act("rejected")}>Reject registration</button></div><p role="status">{message}</p></section>
 }
 export default function Admin(){
   const [token,setToken]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
@@ -86,8 +93,9 @@ export default function Admin(){
     <div className="filters"><label>Search<input type="search" placeholder="Player, email or reference" onChange={e=>filter("q",e.target.value)}/></label>
     <label>Game<select onChange={e=>filter("game_id",e.target.value)}><option value="">All games</option>{overview.games.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
     <label>University<select onChange={e=>filter("university_affiliation",e.target.value)}><option value="">All affiliations</option>{Object.entries(affiliation).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-    <label>Payment<select onChange={e=>filter("payment_status",e.target.value)}><option value="">All payments</option>{["pending","verified","rejected"].map(v=><option key={v}>{v}</option>)}</select></label></div>
-    <div className="table-scroll"><table><thead><tr>{["Reference","Player","Game","Payment","Details"].map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.reference}</td><td>{r.full_name}</td><td>{overview.games.find(g=>g.id===r.game_id)?.name}</td><td>{r.payment_status}</td><td><button className="secondary" onClick={()=>show(r.id)}>Review</button></td></tr>)}</tbody></table></div>{!rows.length&&<p>No registrations match these filters.</p>}
+    <label>Registration<select onChange={e=>filter("status",e.target.value)}><option value="">All registrations</option><option value="pending">Awaiting review</option><option value="confirmed">Approved</option><option value="rejected">Rejected</option></select></label>
+    <label>Payment<select onChange={e=>filter("payment_status",e.target.value)}><option value="">All payments</option><option value="pending">Payment pending</option><option value="verified">Verified</option><option value="rejected">Rejected</option></select></label></div>
+    <div className="table-scroll"><table><thead><tr>{["Reference","Player","Game","Payment","Registration","Submitted","Details"].map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.reference}</td><td>{r.full_name}</td><td>{overview.games.find(g=>g.id===r.game_id)?.name}</td><td><span className={`status-pill status-${r.payment_status}`}>{paymentStatus(r.payment_status)}</span></td><td><span className={`status-pill status-${r.status}`}>{registrationStatus(r.status)}</span></td><td>{dateTime(r.created_at)}</td><td><button className="secondary" onClick={()=>show(r.id)}>Review</button></td></tr>)}</tbody></table></div>{!rows.length&&<p>No registrations match these filters.</p>}
     <div className="row"><button disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/25))}</span><button disabled={page*25>=total} onClick={()=>setPage(p=>p+1)}>Next</button></div></>}</>:<p role="status">Loading event records…</p>}</>}
   </main></div>
 }

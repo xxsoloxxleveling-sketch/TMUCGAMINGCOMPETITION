@@ -25,6 +25,11 @@ export type Settings = {
   turnstile_site_key: string | null
 }
 export type EventConfig = { settings: Settings; games: Game[] }
+export const eventNotices = {
+  contact: '+92 330 2188949',
+  rules: 'Tournament rules will be decided at the venue by a majority vote of registered participants.',
+  venueEntry: 'Bring your original CNIC for entry verification. Only registered participants may enter the venue. Please do not bring guests or unregistered players.',
+}
 export const lineUp: {slug: string; name: string; scene: SceneName; genre: string; platform: string | null}[] = [
   { slug: 'tekken-8', name: 'Tekken 8', scene: 'tekken', genre: 'Fighting', platform: null },
   { slug: 'fc-27', name: 'FC 27', scene: 'fc', genre: 'Football', platform: null },

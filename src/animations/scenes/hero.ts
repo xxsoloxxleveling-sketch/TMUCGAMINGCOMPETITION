@@ -63,6 +63,8 @@ function cabinet(c:Ctx,t:number){
  poly(c,[[0,31],[18,26],[26,31],[42,25],[54,32],[54,36],[0,36]],'#172c3b');
  label(c,'CET',10,8,'#192d38',2);label(c,'CET',9,7,'#ffe4a1',2);
  if(t%2<1.45)label(c,'START',12,25,'#ffd496');
+ const scan = (t + .4) % 4.8;
+ if (scan < .6) box(c, 1, 2 + Math.floor(scan * 48), 52, 1, '#83ba9a');
  c.restore();
  poly(c,[[143,127],[225,115],[240,132],[234,140],[131,150],[130,137]],'#a84631');
  poly(c,[[145,128],[224,118],[235,131],[133,144]],'#fd9750');
@@ -80,5 +82,14 @@ export const hero:Scene=(c,t)=>{
  skyline(c,t);street(c);
  actor(c,'fan',96,180,t,'idle',false,1);actor(c,'blue',306,170,t+2,'idle',true,1);
  cabinet(c,t);
+ const coin = ((t + 1.4) % 5.4) / .74;
+ if (coin < 1) {
+  const x = 121 + coin * 66;
+  const y = 175 + coin * 5 - Math.sin(coin * Math.PI) * 19;
+  const width = [7,5,3,5][Math.floor(coin * 15) % 4];
+  box(c,x-width/2,y-3,width,7,'#985532');
+  box(c,x-width/2+1,y-2,width-2,5,'#ffc16c');
+  box(c,x-1,y-2,1,3,'#fff0ad');
+ }
  for(let i=0;i<10;i++){const x=(seed(i+313)*380+t*1.5)%380,y=18+(seed(i+993)*168+t*(i%2+1))%168;box(c,x,y,1,1,'#f6a56a')}
 };
