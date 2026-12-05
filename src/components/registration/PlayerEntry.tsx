@@ -63,19 +63,17 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
     const file = data.get('receipt')
     if (!(file instanceof File) || !file.size) {setFailure('Choose a payment screenshot.');return}
     const cnicPhoto = data.get('cnic_photo')
-    if (settings.id_mode === 'full_cnic' && (!(cnicPhoto instanceof File) || !cnicPhoto.size)) {
-      setFailure('Choose a clear photo of the front of your CNIC.');return
-    }
     sending.current = true
     setFailure('')
     setPhase('Preparing attachments…')
     try {
       const [image,photo] = await Promise.all([
         prepareReceipt(file),
-        cnicPhoto instanceof File ? prepareReceipt(cnicPhoto,'CNIC photo') : null,
+        cnicPhoto instanceof File && cnicPhoto.size ? prepareReceipt(cnicPhoto,'CNIC photo') : null,
       ])
       data.set('receipt',image)
       if (photo) data.set('cnic_photo',photo)
+      else data.delete('cnic_photo')
       data.set('game_id',game.id)
       data.set('fee_pkr',String((reference ? discount : null) ?? game.fee_pkr))
       data.set('id_mode',settings.id_mode)
@@ -117,11 +115,11 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
           <option value="">Select your game</option>{lineUp.map(g => <option key={g.slug} value={g.slug}>{g.name}</option>)}</select></label>
         <fieldset disabled={!open || Boolean(phase)} className="entry-fields">
           <label className="reg-label">Full name<input required name="full_name" autoComplete="name" maxLength={100}/></label>
-          <label className="reg-label">Email address<input required type="email" name="email" autoComplete="email" maxLength={254}/></label>
-          <label className="reg-label">{idLabel}<input name="identification" required autoComplete="off" minLength={settings.id_mode==='student_id'?2:4} maxLength={settings.id_mode==='student_id'?40:settings.id_mode==='partial_cnic'?4:15}
+          <label className="reg-label">Email address (optional)<input type="email" name="email" autoComplete="email" maxLength={254}/></label>
+          <label className="reg-label">{idLabel}{settings.id_mode !== 'student_id' ? ' (optional)' : ''}<input name="identification" required={settings.id_mode==='student_id'} autoComplete="off" minLength={settings.id_mode==='student_id'?2:4} maxLength={settings.id_mode==='student_id'?40:settings.id_mode==='partial_cnic'?4:15}
             inputMode={settings.id_mode==='student_id'?'text':'numeric'} pattern={settings.id_mode==='partial_cnic'?'[0-9]{4}':settings.id_mode==='full_cnic'?'[0-9]{13}|[0-9]{5}\\-[0-9]{7}\\-[0-9]':undefined}/>
           {settings.id_mode === 'full_cnic' && <small>Enter 13 digits, with or without hyphens.</small>}</label>
-          {settings.id_mode === 'full_cnic' && <label className="reg-label">CNIC photo<input required type="file" name="cnic_photo" accept="image/jpeg,image/png"/><small>Upload a clear photo of the front of your CNIC. JPG or PNG, up to 2 MB after compression.</small></label>}
+          {settings.id_mode === 'full_cnic' && <label className="reg-label">CNIC photo (optional)<input type="file" name="cnic_photo" accept="image/jpeg,image/png"/><small>If you choose to provide a CNIC photo, upload a clear JPG or PNG of the front, up to 2 MB after compression.</small></label>}
           <label className="reg-label">Mobile number<input required type="tel" name="phone" autoComplete="tel" maxLength={24}/></label>
           <label className="reg-label">University affiliation<select required name="university_affiliation" value={affiliation} onChange={e => setAffiliation(e.target.value)}>
             <option value="">Select affiliation</option><option value="tmuc">TMUC Abbottabad</option><option value="other">Another university or college</option><option value="none">No university affiliation</option></select></label>

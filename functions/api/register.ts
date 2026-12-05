@@ -38,15 +38,18 @@ export function parseEntry(form: FormData) {
   }
   const idempotency_key=field('idempotency_key',36), game_id=field('game_id',36)
   if(!uuid.test(idempotency_key)||!uuid.test(game_id)) throw invalid('Select a valid game and submit the form again.')
-  const full_name=field('full_name',100), email=field('email',254).toLowerCase()
+  const full_name=field('full_name',100), email=field('email',254,false).toLowerCase()
   if(full_name.length<2||/[\r\n]/.test(full_name)) throw invalid('Enter your full name.')
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('Enter a valid email address.')
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw invalid('Enter a valid email address.')
   const id_mode=field('id_mode',15)
-  let identification=field('identification',40)
-  if(id_mode==='full_cnic'&&/^(\d{13}|\d{5}-\d{7}-\d)$/.test(identification)) identification=identification.replaceAll('-','')
-  else if(!(id_mode==='partial_cnic'&&/^\d{4}$/.test(identification)
-      ||id_mode==='student_id'&&/^[\p{L}\p{N}][\p{L}\p{N} ./-]{1,39}$/u.test(identification)))
-    throw invalid('Check your identification number.')
+  if(!['full_cnic','partial_cnic','student_id'].includes(id_mode)) throw invalid('Check your identification mode.')
+  let identification=field('identification',40,id_mode==='student_id')
+  if(identification){
+    if(id_mode==='full_cnic'&&/^(\d{13}|\d{5}-\d{7}-\d)$/.test(identification)) identification=identification.replaceAll('-','')
+    else if(!(id_mode==='partial_cnic'&&/^\d{4}$/.test(identification)
+        ||id_mode==='student_id'&&/^[\p{L}\p{N}][\p{L}\p{N} ./-]{1,39}$/u.test(identification)))
+      throw invalid('Check your identification number.')
+  }
   const university_affiliation=field('university_affiliation',10)
   if(!['none','other','tmuc'].includes(university_affiliation)) throw invalid('Select a university affiliation.')
   const university_name=university_affiliation==='other'?field('university_name',160):null
@@ -63,10 +66,11 @@ export function parseEntry(form: FormData) {
   const receipt=form.get('receipt')
   if(!receipt||typeof receipt==='string'||form.getAll('receipt').length!==1||!receipt.size||receipt.size>MAX_RECEIPT)
     throw invalid('Attach a payment screenshot of up to 2 MB.')
-  const cnicPhoto=form.get('cnic_photo')
-  if(id_mode==='full_cnic' && (!cnicPhoto||typeof cnicPhoto==='string'||form.getAll('cnic_photo').length!==1||!cnicPhoto.size||cnicPhoto.size>MAX_RECEIPT))
-    throw invalid('Attach a clear photo of the front of your CNIC, up to 2 MB.')
-  if(id_mode!=='full_cnic' && cnicPhoto!==null) throw invalid('The current form does not require a CNIC photo.')
+  const rawPhoto=form.get('cnic_photo')
+  if(form.getAll('cnic_photo').length>1 || typeof rawPhoto==='string') throw invalid('Check the CNIC photo field.')
+  const cnicPhoto=rawPhoto && (rawPhoto.size || rawPhoto.name) ? rawPhoto : null
+  if(cnicPhoto && (id_mode!=='full_cnic' || !cnicPhoto.size || cnicPhoto.size>MAX_RECEIPT))
+    throw invalid('If provided, attach a clear photo of the front of your CNIC, up to 2 MB.')
   let team_members:unknown
   try { team_members=JSON.parse(field('team_members',5000,false)||'[]') } catch {throw invalid('Check your team member names.')}
   if(!Array.isArray(team_members)||team_members.length>31||team_members.some(n=>typeof n!=='string'||!n.trim()||n.length>100))
@@ -127,7 +131,7 @@ export async function onRequestPost(context: Context) {
     }) : null
     const {identification,...data}=values
     const [identification_cipher,cnic_photo_cipher]=await Promise.all([
-      encryptId(env.IDENTIFICATION_KEY,identification),
+      identification ? encryptId(env.IDENTIFICATION_KEY,identification) : null,
       photo ? encryptCnicPhoto(env.IDENTIFICATION_KEY,photo.blob) : null,
     ])
     const receipt_path=crypto.randomUUID()+'.'+ext
@@ -136,7 +140,7 @@ export async function onRequestPost(context: Context) {
     const saved=await service(env,'/storage/v1/object/receipts/'+receipt_path,{method:'POST',body:blob,headers:{'Content-Type':blob.type}})
     if(!saved.ok) throw new Error('Receipt storage unavailable')
     const [result]=await db<Result[]>(env,'rpc/submit_registration',post({p:{...data,fingerprint,receipt_path,
-      identification_cipher,cnic_photo_cipher,identification_mask:'••••'+identification.slice(-2)}}))
+      identification_cipher,cnic_photo_cipher,identification_mask:identification ? '••••'+identification.slice(-2) : null}}))
     context.waitUntil(sweep(env).catch(()=>undefined))
     return reply(result,201)
   }catch(error){return fail(error)}

@@ -17,6 +17,7 @@ async function openSite(page:Page,config=fixture) {
 async function fillEntry(page:Page) {
   await page.getByLabel('Full name',{exact:true}).fill('Local Test Player')
   await page.getByLabel('Email address').fill('player@example.test')
+  await page.getByLabel('Mobile number').fill('03000000000')
   await page.locator('[name="identification"]').fill('ST-001')
   await page.getByLabel('University affiliation').selectOption('other')
   await page.getByLabel('Institution name').fill('Test college')
@@ -80,6 +81,7 @@ test('conditional ID, institution, team and native field validation',async({page
   await expect(page.getByLabel('Team name')).toBeVisible()
   await expect(page.getByLabel('Teammate 1 full name')).toBeVisible()
   const id=page.getByLabel('Last four digits of CNIC')
+  expect(await id.evaluate(el=>(el as HTMLInputElement).validity.valid)).toBe(true)
   await id.fill('abc1')
   expect(await id.evaluate(el=>(el as HTMLInputElement).validity.patternMismatch)).toBe(true)
   await id.fill('1234')
@@ -90,6 +92,7 @@ test('conditional ID, institution, team and native field validation',async({page
   await affiliation.selectOption('none')
   await expect(page.getByLabel('Institution name')).toHaveCount(0)
   const email=page.getByLabel('Email address')
+  expect(await email.evaluate(el=>(el as HTMLInputElement).validity.valid)).toBe(true)
   await email.fill('invalid')
   expect(await email.evaluate(el=>(el as HTMLInputElement).validity.typeMismatch)).toBe(true)
   const tx=page.getByLabel('Easypaisa transaction ID')

@@ -168,7 +168,7 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
       const unexpiredEntry="registrations?id=eq."+rowId+"&delete_after=gt."+encodeURIComponent(new Date().toISOString());
       if(request.method==="GET" && action==="cnic-photo"){
         const [entry]=await read(unexpiredEntry+"&select=cnic_photo_cipher");
-        if(typeof entry?.cnic_photo_cipher!=="string") throw new Failure(404,"CNIC photo is unavailable.");
+        if(typeof entry?.cnic_photo_cipher!=="string") throw new Failure(404,"CNIC photo was not provided or is unavailable.");
         if(!env.IDENTIFICATION_KEY) throw new Failure(503,"CNIC photo is unavailable.");
         const photo=await decryptCnicPhoto(env.IDENTIFICATION_KEY,entry.cnic_photo_cipher);
         await rest("/rest/v1/audit_log","POST",{administrator_id:id,registration_id:rowId,action:"view_cnic_photo"});

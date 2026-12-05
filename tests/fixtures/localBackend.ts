@@ -13,7 +13,7 @@ export async function localBackend(hostname='league.invalid') {
     create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
     create table storage.objects(id uuid,bucket_id text); alter table storage.objects enable row level security;
   `)
-  for (const migration of ['202612030001_league.sql','202612040002_tmuc_referral_pricing.sql','202612040003_required_cnic_photo.sql']) {
+  for (const migration of ['202612030001_league.sql','202612040002_tmuc_referral_pricing.sql','202612040003_required_cnic_photo.sql','202612050001_optional_contact_and_cnic.sql']) {
     await pg.exec(await readFile(new URL('../../supabase/migrations/'+migration,import.meta.url),'utf8'))
   }
   const games=(await pg.query<{id:string,name:string}>('select * from games order by slug')).rows

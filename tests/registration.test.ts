@@ -92,4 +92,32 @@ test('registration, capacity, reconciliation and retention through PostgreSQL',a
   assert.equal((await pg.query('select id from registrations where id=$1',[id])).rows.length,0)
   assert.equal((await pg.query('select path from receipt_jobs')).rows.length,0)
   assert.equal(storage.size,4)
+
+  // Two different players may register without email, CNIC number or CNIC photo.
+  await pg.exec("update event_settings set id_mode='full_cnic'; update games set capacity=null")
+  const references: string[]=[]
+  for(let i=0;i<2;i++){
+    const form=entry()
+    form.set('id_mode','full_cnic')
+    form.delete('email')
+    form.delete('identification')
+    const result=await submit(form)
+    assert.equal(result.status,201)
+    references.push(result.reference as string)
+  }
+  assert.notEqual(references[0],references[1])
+  const rows=(await pg.query<{email:string|null;identification_mask:string|null;identification_cipher:string|null;cnic_photo_cipher:string|null}>(
+    'select email, identification_mask, identification_cipher, cnic_photo_cipher from registrations where reference=any($1::text[])',[references])).rows
+  assert.equal(rows.length,2)
+  for(const row of rows) assert.deepEqual(row,{email:null,identification_mask:null,identification_cipher:null,cnic_photo_cipher:null})
+  const invalidCnic=entry();invalidCnic.set('id_mode','full_cnic');invalidCnic.set('identification','bad')
+  assert.equal((await submit(invalidCnic)).status,422)
+  const invalidEmail=entry();invalidEmail.set('id_mode','full_cnic');invalidEmail.delete('identification');invalidEmail.set('email','bad')
+  assert.equal((await submit(invalidEmail)).status,422)
+  const partial=entry();partial.set('id_mode','partial_cnic');partial.delete('identification')
+  await pg.exec("update event_settings set id_mode='partial_cnic'")
+  assert.equal((await submit(partial)).status,201)
+  const requiredStudentId=entry();requiredStudentId.delete('identification')
+  await pg.exec("update event_settings set id_mode='student_id'")
+  assert.equal((await submit(requiredStudentId)).status,422)
 })

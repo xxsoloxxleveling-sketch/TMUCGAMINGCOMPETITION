@@ -6,7 +6,7 @@ import "../styles/admin.css";
 type Game={id:string;name:string;platform:string|null;format:string|null;capacity:number|null;fee_pkr:number|null;team_size:number|null;registration_open:boolean;registrations:number};
 type Settings=Record<string,string|number|boolean|null>;
 type Overview={total:number;pending:number;confirmed:number;rejected:number;games:Game[];settings:Settings};
-type Entry={id:string;reference:string;game_id:string;full_name:string;email:string;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;id_mode?:string;identification_mask?:string;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string;referral?:string;tmuc_referral_discount?:boolean};
+type Entry={id:string;reference:string;game_id:string;full_name:string;email:string|null;university_affiliation:string;payment_status:string;status:string;created_at:string;payment_amount:number;id_mode?:string;identification_mask?:string|null;phone?:string;university_name?:string;transaction_id?:string;notes?:string;team_name?:string;team_members?:string[];consent_at?:string;referral?:string;tmuc_referral_discount?:boolean};
 const affiliation:Record<string,string>={tmuc:"TMUC Abbottabad",other:"Another university or college",none:"No university affiliation"};
 const money=(v:number|null)=>v===null?"To be announced":new Intl.NumberFormat("en-PK",{style:"currency",currency:"PKR",maximumFractionDigits:0}).format(v);
 const registrationStatus=(value:string)=>({pending:"Awaiting review",confirmed:"Approved",rejected:"Rejected"}[value]??value);
@@ -62,7 +62,7 @@ function Detail({entry,game,call,close,refresh}:{entry:Entry;game?:string;call:C
     </div>
     <div className="detail-grid">
       <section className="panel"><h3>Player details</h3>
-        <dl>{Object.entries({"Submitted":dateTime(entry.created_at),"Consent recorded":dateTime(entry.consent_at),"Email":entry.email,"Mobile":entry.phone,"Identification":entry.identification_mask,"Affiliation":affiliation[entry.university_affiliation]??entry.university_affiliation,"Institution":entry.university_name,"TMUC student reference":entry.referral,"Team":entry.team_name,"Members":entry.team_members?.join(", ")}).filter(([,v])=>v).map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
+        <dl>{Object.entries({"Submitted":dateTime(entry.created_at),"Consent recorded":dateTime(entry.consent_at),"Email":entry.email||"Not provided","Mobile":entry.phone,"Identification":entry.identification_mask||"Not provided","Affiliation":affiliation[entry.university_affiliation]??entry.university_affiliation,"Institution":entry.university_name,"TMUC student reference":entry.referral,"Team":entry.team_name,"Members":entry.team_members?.join(", ")}).filter(([,v])=>v).map(([key,v])=><div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>
       </section>
       <section className="panel"><h3>Submitted images</h3><div className="attachment-grid">
         <AttachmentPreview label="Payment screenshot" route={base+"receipt-image"} call={call}/>
