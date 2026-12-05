@@ -120,7 +120,7 @@ export default function PlayerEntry({config,slug,onGame,selectRef,loadError,relo
             inputMode={settings.id_mode==='student_id'?'text':'numeric'} pattern={settings.id_mode==='partial_cnic'?'[0-9]{4}':settings.id_mode==='full_cnic'?'[0-9]{13}|[0-9]{5}\\-[0-9]{7}\\-[0-9]':undefined}/>
           {settings.id_mode === 'full_cnic' && <small>Enter 13 digits, with or without hyphens.</small>}</label>
           {settings.id_mode === 'full_cnic' && <label className="reg-label">CNIC photo (optional)<input type="file" name="cnic_photo" accept="image/jpeg,image/png"/><small>If you choose to provide a CNIC photo, upload a clear JPG or PNG of the front, up to 2 MB after compression.</small></label>}
-          <label className="reg-label">Mobile number<input required type="tel" name="phone" autoComplete="tel" maxLength={24}/></label>
+          <label className="reg-label">Mobile number (required)<input required type="tel" name="phone" autoComplete="tel" maxLength={24}/></label>
           <label className="reg-label">University affiliation<select required name="university_affiliation" value={affiliation} onChange={e => setAffiliation(e.target.value)}>
             <option value="">Select affiliation</option><option value="tmuc">TMUC Abbottabad</option><option value="other">Another university or college</option><option value="none">No university affiliation</option></select></label>
           {affiliation==='other' && <label className="reg-label">Institution name<input required name="university_name" maxLength={160}/></label>}

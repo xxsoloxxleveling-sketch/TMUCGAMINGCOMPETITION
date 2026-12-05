@@ -1,5 +1,6 @@
 import { test,expect } from "@playwright/test";
 import { resolve } from "node:path";
+import { closedConfig } from "../../src/lib/publicEvent";
 
 for(const width of [360,390,768,1024,1440]){
   test("public layout and navigation at "+width,async({page})=>{
@@ -7,7 +8,12 @@ for(const width of [360,390,768,1024,1440]){
     page.on("pageerror",e=>errors.push(e.message));
     await page.setViewportSize({width,height:width<500?844:960});
     await page.emulateMedia({reducedMotion:"reduce"});
+    // Match the layout to a deterministic API response. The separate integration
+    // suite exercises real configuration and registration using PostgreSQL.
+    await page.route("**/api/config",route=>route.fulfill({json:closedConfig}));
+    const configReady=page.waitForResponse(response=>response.url().endsWith("/api/config") && response.ok());
     await page.goto("/");
+    await configReady;
     await expect(page.getByRole("heading",{level:1})).toContainText("CET GAMING");
     await page.evaluate(()=>document.fonts.ready);
     await expect(page.locator("canvas")).toHaveCount(5);

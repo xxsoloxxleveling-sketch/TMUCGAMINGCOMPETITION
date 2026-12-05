@@ -40,6 +40,7 @@ for (const provideOptional of [true,false]) test('browser entry persists with op
     const mobile=page.getByLabel('Mobile number')
     await expect(photo).not.toHaveAttribute('required', '')
     await expect(mobile).toHaveAttribute('required', '')
+    expect(await mobile.evaluate(el=>(el as HTMLInputElement).validity.valueMissing)).toBe(true)
     if(provideOptional) await photo.setInputFiles({name:'synthetic-id.png',mimeType:'image/png',buffer:image})
     await mobile.fill('03000000000')
     await page.getByLabel('University affiliation').selectOption('other')
