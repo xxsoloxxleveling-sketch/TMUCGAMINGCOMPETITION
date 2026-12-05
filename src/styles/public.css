@@ -9,8 +9,8 @@ body{margin:0}
 .cet a:focus-visible,.cet button:focus-visible,.cet summary:focus-visible,.cet input:focus-visible,.cet select:focus-visible{outline:3px solid #115ca5;outline-offset:3px}
 .cet :disabled{cursor:not-allowed}
 .cet-wrap{width:min(1320px,calc(100% - clamp(40px,8.4vw,144px)));margin-inline:auto}
-.cet-skip{position:absolute;left:12px;top:-10rem;background:white;padding:12px;z-index:30}
-.cet-skip:focus{top:8px}
+.cet-skip{position:fixed;left:12px;top:8px;transform:translateY(calc(-100% - 20px));background:white;padding:12px;z-index:30;overflow-anchor:none}
+.cet-skip:focus{transform:none}
 .cet-nav{border-bottom:2px solid var(--cet-ink);background:var(--cet-paper);position:relative;z-index:10}
 .cet-nav-inner{display:flex;align-items:center;min-height:76px;gap:clamp(20px,3vw,54px)}
 .cet-brand{display:inline-flex;align-items:center;gap:9px;flex-shrink:0}
@@ -141,6 +141,9 @@ body{margin:0}
   .game-grid{gap:22px}
   .game-head h3{font-size:2.4rem}
   .game-card-inner{padding:16px}
+  .game-head>div{min-width:0}
+  .cet .game-select{flex-shrink:0;min-height:44px}
+  .cet .game-select:active{transform:none}
   .info-grid,.cet-rules{gap:26px}
   .entry-notice{align-items:flex-start;flex-direction:column;gap:2px}
   .entry-columns{gap:16px}

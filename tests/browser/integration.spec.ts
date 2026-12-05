@@ -4,7 +4,7 @@ import { onRequestGet } from '../../functions/api/config'
 import { onRequestPost } from '../../functions/api/register'
 import { decryptCnicPhoto } from '../../functions/_shared/identification'
 
-test('browser entry persists through the Pages functions and PostgreSQL migration',async({page,baseURL})=>{
+for (const provideOptional of [true,false]) test('browser entry persists with optional details '+(provideOptional?'provided':'omitted'),async({page,baseURL})=>{
   const {pg,storage,transport}=await localBackend(new URL(baseURL!).hostname)
   const original=globalThis.fetch
   const tasks:Promise<unknown>[]=[]
@@ -27,14 +27,21 @@ test('browser entry persists through the Pages functions and PostgreSQL migratio
     await page.goto('/')
     await page.getByRole('button',{name:'Select game: Tekken 8 for registration'}).click()
     await page.getByLabel('Full name',{exact:true}).fill('Local Fixture')
-    await page.getByLabel('Email address').fill('local@example.invalid')
-    await page.getByLabel('Full CNIC number').fill('00000-0000000-0')
+    const email=page.getByLabel('Email address')
+    const cnic=page.getByLabel('Full CNIC number')
+    await expect(email).not.toHaveAttribute('required','')
+    await expect(cnic).not.toHaveAttribute('required','')
+    if(provideOptional){
+      await email.fill('local@example.invalid')
+      await cnic.fill('00000-0000000-0')
+    }
     const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4wSUCAAKEAOcA1FO6AAAAAElFTkSuQmCC','base64')
     const photo=page.getByLabel('CNIC photo')
     const mobile=page.getByLabel('Mobile number')
-    await expect(photo).toHaveAttribute('required', '')
+    await expect(photo).not.toHaveAttribute('required', '')
     await expect(mobile).toHaveAttribute('required', '')
-    await photo.setInputFiles({name:'synthetic-id.png',mimeType:'image/png',buffer:image})
+    expect(await mobile.evaluate(el=>(el as HTMLInputElement).validity.valueMissing)).toBe(true)
+    if(provideOptional) await photo.setInputFiles({name:'synthetic-id.png',mimeType:'image/png',buffer:image})
     await mobile.fill('03000000000')
     await page.getByLabel('University affiliation').selectOption('other')
     await page.getByLabel('Institution name').fill('Test college')
@@ -44,15 +51,22 @@ test('browser entry persists through the Pages functions and PostgreSQL migratio
     await page.getByRole('checkbox').check()
     await page.getByRole('button',{name:'Submit registration'}).click()
     await expect(page.getByRole('heading',{name:'Registration received'})).toBeVisible()
-    const {rows}=await pg.query<{reference:string;receipt_path:string;payment_status:string;payment_amount:number;cnic_photo_cipher:string}>('select * from registrations')
+    const {rows}=await pg.query<{reference:string;receipt_path:string;payment_status:string;payment_amount:number;email:string|null;identification_mask:string|null;cnic_photo_cipher:string|null}>('select * from registrations')
     expect(rows).toHaveLength(1)
     await expect(page.getByText(rows[0].reference,{exact:true})).toBeVisible()
     expect(rows[0].payment_status).toBe('pending')
     expect(rows[0].payment_amount).toBe(600)
-    expect(rows[0].cnic_photo_cipher).toMatch(/^v1\.png\./)
-    expect(rows[0].cnic_photo_cipher).not.toContain(image.toString('base64'))
-    const decoded=await decryptCnicPhoto(env.IDENTIFICATION_KEY,rows[0].cnic_photo_cipher)
-    expect(Buffer.from(await decoded.arrayBuffer())).toEqual(image)
+    if(provideOptional){
+      expect(rows[0].email).toBe('local@example.invalid')
+      expect(rows[0].cnic_photo_cipher).toMatch(/^v1\.png\./)
+      expect(rows[0].cnic_photo_cipher).not.toContain(image.toString('base64'))
+      const decoded=await decryptCnicPhoto(env.IDENTIFICATION_KEY,rows[0].cnic_photo_cipher!)
+      expect(Buffer.from(await decoded.arrayBuffer())).toEqual(image)
+    } else {
+      expect(rows[0].email).toBeNull()
+      expect(rows[0].identification_mask).toBeNull()
+      expect(rows[0].cnic_photo_cipher).toBeNull()
+    }
     expect(storage.get(rows[0].receipt_path)?.type).toBe('image/png')
     await page.reload()
     await page.getByLabel('Game selection').selectOption('tekken-8')

@@ -51,8 +51,12 @@ export default function Public() {
   },[retry])
   const choose = useCallback((slug: string) => {
     setGameSlug(slug)
-    document.getElementById('registration')?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
-    select.current?.focus({preventScroll: true})
+    // Navigate only after React commits the selected game. Moving focus while the
+    // pointer is being released can otherwise move the narrow mobile viewport.
+    requestAnimationFrame(() => {
+      document.getElementById('registration')?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
+      select.current?.focus({preventScroll: true})
+    })
   },[])
   const {settings,games} = config
   const contact = settings.contact_number || eventNotices.contact
