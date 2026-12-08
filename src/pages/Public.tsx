@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeScene from '../animations/ArcadeScene'
 import Hero from '../components/Hero'
 import Team from '../components/Team'
+import PassClaim from '../components/PassClaim'
 import { referralFee } from '../../shared/referralPricing'
 import PlayerEntry from '../components/registration/PlayerEntry'
 import { available, closedConfig, eventNotices, formatDate, formatFee, lineUp, type EventConfig } from '../lib/publicEvent'
@@ -17,7 +18,7 @@ function Mark() {
 function Brand() {
   return <a className="cet-brand" href="#top" aria-label="CET Gaming League home"><Mark/><span>CET GAMING<br/>LEAGUE</span></a>
 }
-const links = [['Games', 'games'], ['Event info', 'event-info'], ['Registration', 'registration'], ['Team', 'team'], ['Rules', 'rules']]
+const links = [['Games', 'games'], ['Event info', 'event-info'], ['Registration', 'registration'], ['E-pass', 'passes'], ['Team', 'team'], ['Rules', 'rules']]
 function Header() {
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -99,6 +100,7 @@ export default function Public() {
         </dl>
       </div></section>
       <PlayerEntry config={config} slug={gameSlug} onGame={setGameSlug} selectRef={select} loadError={loadError} reload={() => setRetry(v => v+1)}/>
+      <PassClaim siteKey={settings.turnstile_site_key}/>
       <Team/>
       <section id="rules" className="cet-rules cet-wrap" aria-labelledby="rules-title"><div><p className="cet-kicker"><span className="mini-steps" aria-hidden="true"/>Player handbook</p><h2 id="rules-title">Rules &amp; privacy</h2></div>
         <div className="rule-list"><details><summary>Tournament rules</summary><p>{settings.rules || eventNotices.rules}</p></details>

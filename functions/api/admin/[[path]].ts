@@ -83,6 +83,12 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     const read=async(path:string)=>(await (await rest("/rest/v1/"+path)).json()) as Row[];
     if(!(await read("admin_users?select=user_id&user_id=eq."+id)).length) throw new Failure(403,"Administrator access required.");
     if(login) return json({token});
+    if(route==="gate"&&request.method==="POST"){
+      const body=await readBody();
+      requireValue(typeof body.token==="string"&&uuid.test(body.token)&&typeof body.checkin==="boolean","Invalid gate pass.");
+      const result=await (await rest("/rest/v1/rpc/gate_event_pass","POST",{p_token:body.token,p_admin:id,p_checkin:body.checkin})).json();
+      return json(result);
+    }
     if(route==="logout" && request.method==="POST"){
       await fetch(base+"/auth/v1/logout?scope=local",{method:"POST",headers:{apikey:publishableKey,Authorization:"Bearer "+token}});return json({ok:true});
     }

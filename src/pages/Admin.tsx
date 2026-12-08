@@ -80,9 +80,20 @@ function Detail({entry,game,call,close,refresh}:{entry:Entry;game?:string;call:C
     </div>
   </section>
 }
+function Gate({call}:{call:Call}){
+  const [code,setCode]=useState(()=>location.hash.startsWith('#pass=')?location.hash.slice(6):'')
+  const [result,setResult]=useState<Record<string,unknown>|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+  async function verify(checkin:boolean){setBusy(true);setError('');setResult(null);try{
+    const token=code.trim().match(/(?:#pass=)?([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i)?.[1]
+    if(!token)throw Error('Enter a scanned QR token or paste the full QR link.')
+    setResult(await (await call('gate','POST',{token,checkin})).json())
+  }catch(e){setError(errorText(e))}finally{setBusy(false)}}
+  return <section className="panel"><h2>Gate check-in</h2><p>Scan a pass using your phone camera or paste its QR link. Inspect before admitting a player. A pass can be checked in only once.</p><label>QR token or link<input value={code} onChange={e=>{setCode(e.target.value);setResult(null)}} autoComplete="off"/></label><div className="row"><button disabled={busy||!code} onClick={()=>void verify(false)}>Verify pass</button><button disabled={busy||result?.status!=='valid'} onClick={()=>void verify(true)}>Check in player</button></div>{error&&<p role="alert">{error}</p>}{result&&<div role="status"><h3>{String(result.status).replaceAll('_',' ').toUpperCase()}</h3>{['serial','game','holder','team','checked_in_at'].map(k=>result[k]?<p key={k}>{k.replaceAll('_',' ')}: {String(result[k])}</p>:null)}</div>}</section>
+}
+
 export default function Admin(){
   const [token,setToken]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
-  const [overview,setOverview]=useState<Overview|null>(null);const [tab,setTab]=useState("entries");const [version,setVersion]=useState(0);
+  const [overview,setOverview]=useState<Overview|null>(null);const [tab,setTab]=useState(location.hash.startsWith("#pass=")?"gate":"entries");const [version,setVersion]=useState(0);
   const [rows,setRows]=useState<Entry[]>([]);const [total,setTotal]=useState(0);const [page,setPage]=useState(1);
   const [listLoading,setListLoading]=useState(true);
   const [filters,setFilters]=useState<Record<string,string>>({});const [entry,setEntry]=useState<Entry|null>(null);
@@ -117,8 +128,8 @@ export default function Admin(){
   return <div className="admin-app"><header className="admin-bar"><a href="/" className="admin-brand">CET <span>GAMING LEAGUE</span></a>{token&&<button className="secondary" onClick={()=>{void call("logout","POST").catch(()=>undefined);signOut()}}>Sign out</button>}</header><main>
     {error&&<p role="alert">{error}</p>}
     {!token?<section className="signin panel"><p className="eyebrow">TMUC ABBOTTABAD</p><h1>Organiser sign-in</h1><form onSubmit={login}><label>Email address<input autoComplete="username" type="email" name="email" required/></label><label>Password<input autoComplete="current-password" type="password" name="password" required/></label><button disabled={busy}>{busy?"Signing in…":"Sign in"}</button></form></section>:
-    <><div className="admin-banner"><p className="eyebrow">{overview?.settings.event_name || "CET Gaming League"}</p><h1>League control</h1><nav aria-label="Dashboard">{Object.entries({entries:"Registrations",demo:"Demo test",settings:"Settings"}).map(([t,label])=><button key={t} aria-pressed={t===tab} onClick={()=>{setTab(t);setEntry(null)}}>{label}</button>)}</nav></div>
-    {overview?<>{tab==="settings"?<SettingsForm overview={overview} call={call} refresh={refresh}/>:tab==="demo"?<DemoRegistrations call={call} games={overview.games}/>:entry?<Detail key={entry.id} entry={entry} game={gameNames.get(entry.game_id)} call={call} close={()=>setEntry(null)} refresh={refresh}/>:<>
+    <><div className="admin-banner"><p className="eyebrow">{overview?.settings.event_name || "CET Gaming League"}</p><h1>League control</h1><nav aria-label="Dashboard">{Object.entries({entries:"Registrations",demo:"Demo test",settings:"Settings",gate:"Gate check-in"}).map(([t,label])=><button key={t} aria-pressed={t===tab} onClick={()=>{setTab(t);setEntry(null)}}>{label}</button>)}</nav></div>
+    {overview?<>{tab==="gate"?<Gate call={call}/>:tab==="settings"?<SettingsForm overview={overview} call={call} refresh={refresh}/>:tab==="demo"?<DemoRegistrations call={call} games={overview.games}/>:entry?<Detail key={entry.id} entry={entry} game={gameNames.get(entry.game_id)} call={call} close={()=>setEntry(null)} refresh={refresh}/>:<>
     <div className="metrics" aria-label="Filter by registration status">{[
       {label:"Total registrations",value:overview.total,status:""},
       {label:"Awaiting review",value:overview.pending,status:"pending"},
