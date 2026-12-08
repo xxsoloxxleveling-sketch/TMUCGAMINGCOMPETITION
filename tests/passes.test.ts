@@ -9,6 +9,7 @@ test('phone-only pass claim normalizes Pakistani numbers and uses verified chall
   const url=String(input)
   if(url.includes('/rpc/admit_request')) return Response.json(true)
   if(url.startsWith('https://challenges.cloudflare.com/')) return Response.json({success:true,hostname:'league.invalid'})
+  if(url.includes('/rpc/tournament_pass_codes')) return Response.json({'CET-2026-00001':'FC-01'})
   if(url.includes('/rpc/claim_event_passes_by_phone')){
    claims++
    assert.deepEqual(JSON.parse(String(init?.body)),{p_phone:'3000000000'})

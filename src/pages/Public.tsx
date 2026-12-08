@@ -7,6 +7,7 @@ import PlayerEntry from '../components/registration/PlayerEntry'
 import { available, closedConfig, eventNotices, formatDate, formatFee, lineUp, type EventConfig } from '../lib/publicEvent'
 import '../styles/public.css'
 import '../styles/hero.css'
+import '../styles/tournament.css'
 
 function Mark() {
   return <svg className="cet-mark" width="46" height="40" viewBox="0 0 46 40" aria-hidden="true">
@@ -70,6 +71,7 @@ export default function Public() {
         <span><b>Lineup</b> Four games</span><i aria-hidden="true"/>
         <span><b>Event date</b> {formatDate(settings.event_date)}</span>
       </div></aside>
+      <div className="cet-wrap"><section className="tour-home-link"><div><p className="tour-pixel">09 DEC / MATCH CENTER</p><h2>Live tournament</h2><p>Brackets, PUBG rankings and competition numbers.</p></div><a href="/tournament" className="cet-button">View live tournament</a></section></div>
       <section id="games" className="cet-games cet-wrap" aria-labelledby="games-title">
         <p className="cet-kicker"><span className="mini-steps" aria-hidden="true"/>01–04 / The games</p>
         <h2 id="games-title">Choose your battleground</h2>

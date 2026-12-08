@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import DemoRegistrations, { type AdminCall as Call } from "../components/admin/DemoRegistrations";
 import AttachmentPreview from "../components/admin/AttachmentPreview";
+import TournamentAdmin from "../components/admin/TournamentAdmin";
 import "../styles/admin.css";
 
 type Game={id:string;name:string;platform:string|null;format:string|null;capacity:number|null;fee_pkr:number|null;team_size:number|null;registration_open:boolean;registrations:number};
@@ -128,8 +129,8 @@ export default function Admin(){
   return <div className="admin-app"><header className="admin-bar"><a href="/" className="admin-brand">CET <span>GAMING LEAGUE</span></a>{token&&<button className="secondary" onClick={()=>{void call("logout","POST").catch(()=>undefined);signOut()}}>Sign out</button>}</header><main>
     {error&&<p role="alert">{error}</p>}
     {!token?<section className="signin panel"><p className="eyebrow">TMUC ABBOTTABAD</p><h1>Organiser sign-in</h1><form onSubmit={login}><label>Email address<input autoComplete="username" type="email" name="email" required/></label><label>Password<input autoComplete="current-password" type="password" name="password" required/></label><button disabled={busy}>{busy?"Signing in…":"Sign in"}</button></form></section>:
-    <><div className="admin-banner"><p className="eyebrow">{overview?.settings.event_name || "CET Gaming League"}</p><h1>League control</h1><nav aria-label="Dashboard">{Object.entries({entries:"Registrations",demo:"Demo test",settings:"Settings",gate:"Gate check-in"}).map(([t,label])=><button key={t} aria-pressed={t===tab} onClick={()=>{setTab(t);setEntry(null)}}>{label}</button>)}</nav></div>
-    {overview?<>{tab==="gate"?<Gate call={call}/>:tab==="settings"?<SettingsForm overview={overview} call={call} refresh={refresh}/>:tab==="demo"?<DemoRegistrations call={call} games={overview.games}/>:entry?<Detail key={entry.id} entry={entry} game={gameNames.get(entry.game_id)} call={call} close={()=>setEntry(null)} refresh={refresh}/>:<>
+    <><div className="admin-banner"><p className="eyebrow">{overview?.settings.event_name || "CET Gaming League"}</p><h1>League control</h1><nav aria-label="Dashboard">{Object.entries({entries:"Registrations",demo:"Demo test",settings:"Settings",gate:"Gate check-in",tournament:"Tournament"}).map(([t,label])=><button key={t} aria-pressed={t===tab} onClick={()=>{setTab(t);setEntry(null)}}>{label}</button>)}</nav></div>
+    {overview?<>{tab==="tournament"?<TournamentAdmin call={call}/>:tab==="gate"?<Gate call={call}/>:tab==="settings"?<SettingsForm overview={overview} call={call} refresh={refresh}/>:tab==="demo"?<DemoRegistrations call={call} games={overview.games}/>:entry?<Detail key={entry.id} entry={entry} game={gameNames.get(entry.game_id)} call={call} close={()=>setEntry(null)} refresh={refresh}/>:<>
     <div className="metrics" aria-label="Filter by registration status">{[
       {label:"Total registrations",value:overview.total,status:""},
       {label:"Awaiting review",value:overview.pending,status:"pending"},

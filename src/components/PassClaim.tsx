@@ -2,7 +2,7 @@ import {useCallback,useState,type FormEvent} from 'react'
 import Turnstile from './registration/Turnstile'
 import qrcode from '../vendor/qrcode.mjs'
 import '../styles/passes.css'
-type Pass={serial:string;token:string;slot:number;count:number;game:string;slug:string;holder:string;team:string|null;checked_in_at:string|null}
+type Pass={serial:string;token:string;slot:number;count:number;game:string;slug:string;holder:string;team:string|null;checked_in_at:string|null;competition_code?:string|null}
 // Code 39 encodes the actual serial (not the private gate token).
 // The QR code remains the authoritative gate-verification credential.
 const alphabet='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%'
@@ -33,6 +33,7 @@ function Ticket({pass:p,mobile}:{pass:Pass;mobile:string}){
     </header>
     <div className="ep-panel">
       <div className="ep-serial"><span>Ticket Serial No:</span><b>{p.serial}</b></div>
+      {p.competition_code&&<div className="ep-serial"><span>Competition No:</span><b>{p.competition_code}</b></div>}
       <div className="ep-claim-strip"><span>🎟 OFFICIAL PLAYER ACCESS</span><span>☎ Mobile: <b>{mobile}</b></span></div>
       <div className="ep-main">
         <dl className="ep-details">{details.map(([label,value])=><div key={label} className={'ep-detail ep-detail-'+label.toLowerCase().replaceAll(' ','-')}><dt>{label}:</dt><dd>{value}</dd></div>)}</dl>

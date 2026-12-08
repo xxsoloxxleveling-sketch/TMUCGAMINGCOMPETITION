@@ -12,7 +12,9 @@ const loadPage = /^\/admin(?:\/|$)/.test(location.pathname)
   ? () => import("./pages/Admin")
   : /^\/passes(?:\/|$)/.test(location.pathname)
     ? () => import("./pages/Passes")
-    : () => import("./pages/Public");
+    : /^\/tournament(?:\/|$)/.test(location.pathname)
+      ? () => import("./pages/Tournament")
+      : () => import("./pages/Public");
 
 const Page = lazy(() => loadPage().catch(() => ({ default: PageLoadError })));
 

@@ -22,6 +22,14 @@
     {
       "source": "/passes/:path*",
       "destination": "/index.html"
+    },
+    {
+      "source": "/tournament",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tournament/:path*",
+      "destination": "/index.html"
     }
   ],
   "functions": {
