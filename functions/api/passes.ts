@@ -24,8 +24,9 @@ export async function onRequestPost({request,env,clientIp}:Context) {
     const res=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:env.TURNSTILE_SECRET_KEY,response:challenge,remoteip:ip})})
     const check=await res.json() as {success:boolean;hostname?:string}
     if(!res.ok||!check.success||check.hostname!==origin.hostname) throw new ApiError(400,'challenge','Complete human verification again.')
-    const passes=await db<unknown[]>(env,'rpc/claim_event_passes_by_phone',post({p_phone:normalized}))
+    const passes=await db<Record<string,unknown>[]>(env,'rpc/claim_event_passes_by_phone',post({p_phone:normalized}))
     if(!passes.length) throw new ApiError(404,'not_found','No approved passes found. Check your details or contact the organiser.')
-    return reply({passes})
+    const codes=await db<Record<string,string>>(env,'rpc/tournament_pass_codes',post({p_phone:normalized}))
+    return reply({passes:passes.map(p=>({...p,competition_code:codes[String(p.serial)]??null}))})
   }catch(e){return fail(e)}
 }

@@ -1,3 +1,4 @@
+import {formatFor,emptyState,randomDraw,makeBracket,validScore,validRound,type Draw,type Score,type PUBGScore} from '../../../shared/tournament.js';
 import { ApiError } from "../../_shared/backend.js";
 import { runDemo, type DemoAction } from "../../_shared/demo.js";
 import { decryptCnicPhoto } from "../../_shared/identification.js";
@@ -83,6 +84,48 @@ export async function onRequest({request,env,params}:AdminContext):Promise<Respo
     const read=async(path:string)=>(await (await rest("/rest/v1/"+path)).json()) as Row[];
     if(!(await read("admin_users?select=user_id&user_id=eq."+id)).length) throw new Failure(403,"Administrator access required.");
     if(login) return json({token});
+    if(route==="tournament" && ["GET","POST"].includes(request.method)){
+      const draws=await read("tournament_state?select=slug,revision,state&order=slug") as unknown as Draw[];
+      const games=await read("games?select=id,slug");
+      const registrations=await read("registrations?select=id,game_id,full_name,team_name,reference&status=eq.confirmed&payment_status=eq.verified&delete_after=gt."+encodeURIComponent(new Date().toISOString())+"&limit=1000");
+      const checked=await read("event_passes?select=registration_id&checked_in_at=not.is.null&limit=1000");
+      const roster=registrations.map(r=>({id:String(r.id),slug:String(games.find(g=>g.id===r.game_id)?.slug??""),name:String(r.team_name||r.full_name),reference:String(r.reference),checkedIn:checked.filter(p=>p.registration_id===r.id).length})).filter(r=>formatFor(r.slug));
+      if(request.method==="GET")return json({draws,roster});
+      const body=await readBody();
+      const game=formatFor(String(body.slug));requireValue(game,"Choose a tournament game.");
+      const draw=draws.find(d=>d.slug===game.slug);requireValue(draw,"Tournament state is unavailable.");
+      if(body.revision!==draw.revision)throw new Failure(409,"Another organiser updated this game. Refresh and retry.");
+      const state=draw.state,codes=state.entrants.map(e=>e.code),action=body.action;
+      if(action==="draw"){
+        requireValue(!state.entrants.length,"A draw already exists. Clear it before drawing again.");
+        const selected=body.selected;
+        requireValue(Array.isArray(selected)&&selected.length>=2&&selected.length<=game.max&&new Set(selected).size===selected.length&&selected.every(v=>typeof v==="string"&&roster.some(r=>r.id===v&&r.slug===game.slug)),"Select between 2 and "+game.max+" approved entrants for this game.");
+        state.entrants=randomDraw(game.slug,selected as string[]);
+      }else if(action==="clear"){
+        requireValue(!state.results.length&&!state.rounds.length,"A draw with recorded results cannot be cleared. Undo results first.");
+        Object.assign(state,emptyState());
+      }else if(action==="score"){
+        requireValue(game.slug!=="pubg-mobile","Use PUBG round scoring.");
+        const m=makeBracket(game.slug,codes,state.results).matches.find(m=>m.id===body.match);
+        requireValue(m?.status==="ready","This match is not ready or has already been scored.");
+        requireValue(validScore(m.bo,body.a,body.b),"Enter a valid best-of-"+m.bo+" series score.");
+        state.results.push({match:m.id,a:Number(body.a),b:Number(body.b)} satisfies Score);
+      }else if(action==="pubg_round"){
+        requireValue(game.slug==="pubg-mobile"&&state.rounds.length<3,"All three rounds have already been recorded.");
+        requireValue(validRound(codes,body.round),"Enter one unique placement and valid elimination count for every squad.");
+        state.rounds.push(body.round as PUBGScore[]);
+      }else if(action==="undo"){
+        if(game.slug==="pubg-mobile"){requireValue(state.rounds.length,"No round to undo.");state.rounds.pop()}
+        else{requireValue(state.results.length,"No result to undo.");state.results.pop()}
+      }else if(action==="station"){
+        requireValue(game.slug!=="pubg-mobile"&&typeof body.match==="string"&&makeBracket(game.slug,codes,state.results).matches.some(m=>m.id===body.match&&m.status==="ready"),"Choose a ready match.");
+        requireValue(typeof body.station==="string"&&body.station.length<=40&&/^[a-zA-Z0-9 -]*$/.test(body.station),"Enter a station label up to 40 characters.");
+        state.stations[body.match]=body.station.trim();
+      }else throw new Failure(400,"Unknown tournament action.");
+      const saved=await (await rest("/rest/v1/tournament_state?slug=eq."+game.slug+"&revision=eq."+draw.revision,"PATCH",{state,revision:draw.revision+1,updated_by:id,updated_at:new Date().toISOString()},{Prefer:"return=representation"})).json() as Draw[];
+      if(!saved.length)throw new Failure(409,"Another organiser updated this game. Refresh and retry.");
+      return json({draw:saved[0]});
+    }
     if(route==="gate"&&request.method==="POST"){
       const body=await readBody();
       requireValue(typeof body.token==="string"&&uuid.test(body.token)&&typeof body.checkin==="boolean","Invalid gate pass.");
