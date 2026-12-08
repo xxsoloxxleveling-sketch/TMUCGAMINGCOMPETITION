@@ -2,8 +2,10 @@ import '../styles/team.css'
 
 const members = [
   { name: 'Mohid Khan', portrait: 'mohid', palette: 'amber' },
-  { name: 'Abdulalh Khan Swati', portrait: 'abdulalh', palette: 'blue' },
+  { name: 'Abdullah Khan Swati', portrait: 'abdulalh', palette: 'blue' },
   { name: 'Fahad', portrait: 'fahad', palette: 'violet' },
+  { name: 'Mohsin Khan', portrait: null, initials: 'MK', palette: 'green' },
+  { name: 'Mudasir', portrait: null, initials: 'M', palette: 'rose' },
 ] as const
 
 export default function Team() {
@@ -20,9 +22,9 @@ export default function Team() {
       </div>
     </article>
     <ul className="team-grid">
-      {members.map((member, index) => <li className={`team-card team-${member.palette}`} key={member.portrait}>
+      {members.map((member, index) => <li className={`team-card team-${member.palette}`} key={member.name}>
         <div className="team-portrait">
-          <img src={`/crew/${member.portrait}.png`} width="32" height="32" alt="" loading="lazy"/>
+          {member.portrait ? <img src={`/crew/${member.portrait}.png`} width="32" height="32" alt="" loading="lazy"/> : <span className="team-initials" aria-hidden="true">{member.initials}</span>}
         </div>
         <div className="team-card-label">
           <p>Member {index + 1}</p>

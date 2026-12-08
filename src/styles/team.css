@@ -19,6 +19,19 @@
 
 .team-blue { --team-accent: #9bd6d7; --team-backdrop: #285368; }
 .team-violet { --team-accent: #d6b3ff; --team-backdrop: #513758; }
+.team-green { --team-accent: #afe2ad; --team-backdrop: #365b48; }
+.team-rose { --team-accent: #f8b5c9; --team-backdrop: #754253; }
+.team-initials {
+  display: grid;
+  place-items: center;
+  width: min(52%, 112px);
+  aspect-ratio: 1;
+  color: var(--team-backdrop);
+  background: var(--team-accent);
+  border: 4px solid #211c2c;
+  box-shadow: 5px 5px #211c2c;
+  font: 700 clamp(1.2rem, 3vw, 2rem)/1 var(--cet-mono);
+}
 
 .team-portrait {
   position: relative;
