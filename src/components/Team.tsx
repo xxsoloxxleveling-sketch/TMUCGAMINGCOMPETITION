@@ -4,8 +4,8 @@ const members = [
   { name: 'Mohid Khan', portrait: 'mohid', palette: 'amber' },
   { name: 'Abdullah Khan Swati', portrait: 'abdulalh', palette: 'blue' },
   { name: 'Fahad', portrait: 'fahad', palette: 'violet' },
-  { name: 'Mohsin Khan', portrait: null, initials: 'MK', palette: 'green' },
-  { name: 'Mudasir', portrait: null, initials: 'M', palette: 'rose' },
+  { name: 'Mohsin Khan', portrait: 'mohsin', palette: 'green' },
+  { name: 'Mudasir', portrait: 'mudasir', palette: 'rose' },
 ] as const
 
 export default function Team() {
@@ -24,7 +24,7 @@ export default function Team() {
     <ul className="team-grid">
       {members.map((member, index) => <li className={`team-card team-${member.palette}`} key={member.name}>
         <div className="team-portrait">
-          {member.portrait ? <img src={`/crew/${member.portrait}.png`} width="32" height="32" alt="" loading="lazy"/> : <span className="team-initials" aria-hidden="true">{member.initials}</span>}
+          <img src={`/crew/${member.portrait}.png`} width="32" height="32" alt="" loading="lazy"/>
         </div>
         <div className="team-card-label">
           <p>Member {index + 1}</p>

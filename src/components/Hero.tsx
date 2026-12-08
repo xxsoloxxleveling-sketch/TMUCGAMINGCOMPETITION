@@ -54,7 +54,8 @@ export default function Hero({ motionPaused, onToggleMotion }: {
       <p className="hero-tag">Insert skill. Win glory.</p>
       <p className="hero-intro">Four games. One arena. Your next challenge.</p>
       <div className="hero-actions">
-        <a href="#registration" className="cet-button">Register now</a>
+        <a href="/passes" className="cet-button">Claim E-pass</a>
+        <a href="#registration" className="cet-text-link">Register now</a>
         <a href="#games" className="cet-text-link">Explore the games</a>
       </div>
     </div>

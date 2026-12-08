@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import ArcadeScene from '../animations/ArcadeScene'
 import Hero from '../components/Hero'
 import Team from '../components/Team'
-import PassClaim from '../components/PassClaim'
 import { referralFee } from '../../shared/referralPricing'
 import PlayerEntry from '../components/registration/PlayerEntry'
 import { available, closedConfig, eventNotices, formatDate, formatFee, lineUp, type EventConfig } from '../lib/publicEvent'
@@ -18,7 +17,7 @@ function Mark() {
 function Brand() {
   return <a className="cet-brand" href="#top" aria-label="CET Gaming League home"><Mark/><span>CET GAMING<br/>LEAGUE</span></a>
 }
-const links = [['Games', 'games'], ['Event info', 'event-info'], ['Registration', 'registration'], ['E-pass', 'passes'], ['Team', 'team'], ['Rules', 'rules']]
+const links = [['Games', 'games'], ['Event info', 'event-info'], ['Registration', 'registration'], ['E-pass', '/passes'], ['Team', 'team'], ['Rules', 'rules']]
 function Header() {
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -26,8 +25,8 @@ function Header() {
     <Brand/>
     <nav aria-label="Main navigation" id="cet-navigation" className={open ? 'is-open' : ''} onKeyDown={e => {
       if (e.key === 'Escape') { setOpen(false); toggle.current?.focus() }
-    }}>{links.map(([label,id]) => <a key={id} href={'#' + id} onClick={() => setOpen(false)}>{label}</a>)}</nav>
-    <a href="#registration" className="cet-button nav-cta" onClick={() => setOpen(false)}>Register now</a>
+    }}>{links.map(([label,id]) => <a key={id} href={id.startsWith('/') ? id : '#' + id} onClick={() => setOpen(false)}>{label}</a>)}</nav>
+    <a href="/passes" className="cet-button nav-cta" onClick={() => setOpen(false)}>Claim E-pass</a>
     <button type="button" ref={toggle} className="cet-menu" aria-label={open ? 'Close navigation' : 'Open navigation'} aria-controls="cet-navigation" aria-expanded={open}
       onClick={() => setOpen(!open)}><span/><span/></button>
   </div></header>
@@ -100,7 +99,7 @@ export default function Public() {
         </dl>
       </div></section>
       <PlayerEntry config={config} slug={gameSlug} onGame={setGameSlug} selectRef={select} loadError={loadError} reload={() => setRetry(v => v+1)}/>
-      <PassClaim siteKey={settings.turnstile_site_key}/>
+      <section id="passes" className="cet-wrap" style={{paddingBlock:"2rem"}} aria-labelledby="epass-home"><p className="cet-kicker">Official player access</p><h2 id="epass-home">Your tournament E-pass</h2><p>Approved players and PUBG squads can claim their individual gate passes.</p><a className="cet-button" href="/passes">Get your E-pass</a></section>
       <Team/>
       <section id="rules" className="cet-rules cet-wrap" aria-labelledby="rules-title"><div><p className="cet-kicker"><span className="mini-steps" aria-hidden="true"/>Player handbook</p><h2 id="rules-title">Rules &amp; privacy</h2></div>
         <div className="rule-list"><details><summary>Tournament rules</summary><p>{settings.rules || eventNotices.rules}</p></details>

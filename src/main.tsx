@@ -10,7 +10,9 @@ import "./styles/base.css";
 
 const loadPage = /^\/admin(?:\/|$)/.test(location.pathname)
   ? () => import("./pages/Admin")
-  : () => import("./pages/Public");
+  : /^\/passes(?:\/|$)/.test(location.pathname)
+    ? () => import("./pages/Passes")
+    : () => import("./pages/Public");
 
 const Page = lazy(() => loadPage().catch(() => ({ default: PageLoadError })));
 
