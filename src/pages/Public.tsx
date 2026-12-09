@@ -18,7 +18,7 @@ function Mark() {
 function Brand() {
   return <a className="cet-brand" href="#top" aria-label="CET Gaming League home"><Mark/><span>CET GAMING<br/>LEAGUE</span></a>
 }
-const links = [['Games', 'games'], ['Event info', 'event-info'], ['Thank you', 'registration'], ['E-pass', '/passes'], ['Team', 'team'], ['Rules', 'rules']]
+const links = [['Results', '/results'], ['Games', 'games'], ['Event info', 'event-info'], ['Thank you', 'registration'], ['E-pass', '/passes'], ['Team', 'team'], ['Rules', 'rules']]
 function Header({registrationOpen}:{registrationOpen:boolean}) {
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -75,7 +75,7 @@ export default function Public() {
         <span><b>Lineup</b> Four games</span><i aria-hidden="true"/>
         <span><b>Event date</b> {formatDate(settings.event_date)}</span>
       </div></aside>
-      <div className="cet-wrap"><section className="tour-home-link"><div><p className="tour-pixel">09 DEC / MATCH CENTER</p><h2>Live tournament</h2><p>Brackets, PUBG rankings and competition numbers.</p></div><a href="/tournament" className="cet-button">View live tournament</a></section></div>
+      <div className="cet-wrap"><section className="tour-home-link"><div><h2>Final results</h2><p>See the champions and final placements for all four games.</p></div><a href="/results" className="cet-button">View all results</a></section></div>
       <section id="games" className="cet-games cet-wrap" aria-labelledby="games-title">
         <p className="cet-kicker"><span className="mini-steps" aria-hidden="true"/>01–04 / The games</p>
         <h2 id="games-title">{closed?"The battlegrounds":"Choose your battleground"}</h2>
@@ -87,7 +87,9 @@ export default function Public() {
             <div className="game-art"><ArcadeScene scene={item.scene} paused={motionPaused}/></div>
             <div className="game-card-inner">
               <div className="game-head"><div><p className="game-type">Game 0{i+1} <span>/</span> {item.genre}</p><h3>{item.name}</h3></div>
-              {isOpen&&<button type="button" className="game-select" aria-label={'Select game: ' + item.name + ' for registration'} onClick={() => choose(item.slug)}>Select game</button>}</div>
+              {isOpen
+                ? <button type="button" className="game-select" aria-label={'Select game: ' + item.name + ' for registration'} onClick={() => choose(item.slug)}>Select game</button>
+                : <a href={'/results/' + item.slug} className="cet-text-link" aria-label={'View ' + item.name + ' results'}>Results →</a>}</div>
               <div className="game-meta"><span><i className={isOpen ? 'open-light' : ''}/>{isOpen ? 'Registration open' : loaded&&!loadError?'Registration closed':'Registration unavailable'}</span>{game?.platform && <span>{game.platform}</span>}
               {isOpen && game?.fee_pkr != null && <span>{formatFee(game)}{discount !== null ? ' standard' : ''}</span>}
               {isOpen && discount !== null && <span>PKR {discount.toLocaleString('en-PK')} with a TMUC student reference</span>}{game?.format && <span>{game.format}</span>}</div>
@@ -104,7 +106,7 @@ export default function Public() {
           {contact&&<div><dt>Organiser contact</dt><dd><a href={'tel:' + contact.replace(/[^\d+]/g, '')}>{contact}</a></dd></div>}
         </dl>
       </div></section>
-      {accepting?<PlayerEntry config={config} slug={gameSlug} onGame={setGameSlug} selectRef={select} loadError={loadError} reload={() => setRetry(v => v+1)}/>:<section id="registration" className="cet-wrap cet-finale" aria-labelledby="finale-title"><div className="cet-finale-inner"><div className="finale-emblem" aria-hidden="true"><svg viewBox="0 0 32 32" shapeRendering="crispEdges"><path fill="#17141f" d="M6 2h20v3h5v12h-6v5h-5v4h6v5H6v-5h6v-4H7v-5H1V5h5z"/><path fill="#ffab32" d="M8 4h16v13h-4v4h-3v6h7v2H8v-2h7v-6h-3v-4H8zM3 7h3v8H3zM26 7h3v8h-3z"/><path fill="#fff0a6" d="M10 6h3v10h-3zM13 6h9v2h-9z"/><path fill="#d97620" d="M20 10h2v6h-2zM18 16h4v3h-4z"/></svg></div><div><p className="cet-kicker finale-kicker"><span className="mini-steps" aria-hidden="true"/>{closed?"GG / EVENT COMPLETE":"REGISTRATION STATUS"}</p><h2 id="finale-title">{closed?"Thank you for playing!":loadError?"Registration unavailable":"Checking registration status…"}</h2><p>{closed?"Thank you to all participants for playing at TMUC PLAY! Your energy, skill and sportsmanship made the CET Gaming League a memorable event.":loadError?"We could not confirm the current registration status.":"Please wait while we load the event details."}</p>{closed?<><span className="finale-closed">REGISTRATIONS CLOSED</span><p>All four games are closed for new entries. Existing E-passes and the tournament scoreboard remain available.</p><div className="finale-actions"><a className="cet-button" href="/tournament">View tournament results</a><a className="cet-text-link" href="/passes">Your E-pass</a></div></>:loadError?<button className="cet-button" onClick={()=>setRetry(v=>v+1)}>Refresh status</button>:null}</div></div></section>}
+      {accepting?<PlayerEntry config={config} slug={gameSlug} onGame={setGameSlug} selectRef={select} loadError={loadError} reload={() => setRetry(v => v+1)}/>:<section id="registration" className="cet-wrap cet-finale" aria-labelledby="finale-title"><div className="cet-finale-inner"><div className="finale-emblem" aria-hidden="true"><svg viewBox="0 0 32 32" shapeRendering="crispEdges"><path fill="#17141f" d="M6 2h20v3h5v12h-6v5h-5v4h6v5H6v-5h6v-4H7v-5H1V5h5z"/><path fill="#ffab32" d="M8 4h16v13h-4v4h-3v6h7v2H8v-2h7v-6h-3v-4H8zM3 7h3v8H3zM26 7h3v8h-3z"/><path fill="#fff0a6" d="M10 6h3v10h-3zM13 6h9v2h-9z"/><path fill="#d97620" d="M20 10h2v6h-2zM18 16h4v3h-4z"/></svg></div><div><p className="cet-kicker finale-kicker"><span className="mini-steps" aria-hidden="true"/>{closed?"GG / EVENT COMPLETE":"REGISTRATION STATUS"}</p><h2 id="finale-title">{closed?"Thank you for playing!":loadError?"Registration unavailable":"Checking registration status…"}</h2><p>{closed?"Thank you to all participants for playing at TMUC PLAY! Your energy, skill and sportsmanship made the CET Gaming League a memorable event.":loadError?"We could not confirm the current registration status.":"Please wait while we load the event details."}</p>{closed?<><span className="finale-closed">REGISTRATIONS CLOSED</span><p>All four games are closed for new entries. Final results and existing E-passes are available.</p><div className="finale-actions"><a className="cet-button" href="/results">View tournament results</a><a className="cet-text-link" href="/passes">Your E-pass</a></div></>:loadError?<button className="cet-button" onClick={()=>setRetry(v=>v+1)}>Refresh status</button>:null}</div></div></section>}
       <section id="passes" className="cet-wrap" style={{paddingBlock:"2rem"}} aria-labelledby="epass-home"><p className="cet-kicker">Official player access</p><h2 id="epass-home">Your tournament E-pass</h2><p>Approved players and PUBG squads can claim their individual gate passes.</p><a className="cet-button" href="/passes">Get your E-pass</a></section>
       <Team/>
       <section id="rules" className="cet-rules cet-wrap" aria-labelledby="rules-title"><div><p className="cet-kicker"><span className="mini-steps" aria-hidden="true"/>Player handbook</p><h2 id="rules-title">Rules &amp; privacy</h2></div>

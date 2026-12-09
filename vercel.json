@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/tournament/:path*", "destination": "/results", "permanent": true },
+    { "source": "/tournamnet/:path*", "destination": "/results", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/api/admin/:path*",
@@ -24,11 +28,11 @@
       "destination": "/index.html"
     },
     {
-      "source": "/tournament",
+      "source": "/results",
       "destination": "/index.html"
     },
     {
-      "source": "/tournament/:path*",
+      "source": "/results/:path*",
       "destination": "/index.html"
     }
   ],

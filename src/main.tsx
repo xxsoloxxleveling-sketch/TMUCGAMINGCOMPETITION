@@ -8,12 +8,17 @@ import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/press-start-2p/latin-400.css";
 import "./styles/base.css";
 
+// Vercel redirects these URLs before serving the app. Keep local and other SPA hosts aligned.
+if (/^\/(?:tournament|tournamnet)(?:\/|$)/.test(location.pathname)) {
+  history.replaceState(null, "", "/results");
+}
+
 const loadPage = /^\/admin(?:\/|$)/.test(location.pathname)
   ? () => import("./pages/Admin")
   : /^\/passes(?:\/|$)/.test(location.pathname)
     ? () => import("./pages/Passes")
-    : /^\/tournament(?:\/|$)/.test(location.pathname)
-      ? () => import("./pages/Tournament")
+    : /^\/results(?:\/|$)/.test(location.pathname)
+      ? () => import("./pages/Results")
       : () => import("./pages/Public");
 
 const Page = lazy(() => loadPage().catch(() => ({ default: PageLoadError })));

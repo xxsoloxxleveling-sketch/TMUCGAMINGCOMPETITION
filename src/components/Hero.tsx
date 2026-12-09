@@ -57,7 +57,7 @@ export default function Hero({ motionPaused, onToggleMotion, registrationOpen, r
       <p className="hero-intro">{registrationClosed?"Thank you to every participant who played at TMUC PLAY. Registrations are officially closed.":"Four games. One arena. Your next challenge."}</p>
       <div className="hero-actions">
         <a href="/passes" className="cet-button">Claim E-pass</a>
-        {registrationOpen?<a href="#registration" className="cet-text-link">Register now</a>:<a href="/tournament" className="cet-text-link">Tournament results</a>}
+        {registrationOpen?<a href="#registration" className="cet-text-link">Register now</a>:<a href="/results" className="cet-text-link">Tournament results</a>}
         <a href="#games" className="cet-text-link">Explore the games</a>
       </div>
     </div>
