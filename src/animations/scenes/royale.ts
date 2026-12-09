@@ -14,8 +14,7 @@ function chute(c:Ctx,x:number,y:number,s:number){
  poly(c,[[3,-12],[7,-10],[12,-4],[13,-2],[9,-2]],'#f4bd7c');
  for(const a of [-16,-6,6,16])line(c,a,0,a<0?-2:2,13,'#616c59');c.restore();
 }
-export const royale:Scene=(c,time)=>{
- const t=time%15;
+export function royaleLandscape(c:Ctx,t:number) {
  ['#79b1c7','#89bdc9','#9bc9ce','#b8d3c9'].forEach((v,i)=>box(c,0,24*i,320,25,v));
  for(let i=0;i<8;i++){const x=(i*49+t*.6)%370-30,y=19+(i%3)*13;box(c,x,y,24,3,'#d1e0d0');box(c,x+5,y-3,12,3,'#d1e0d0')}
  for(let j=0;j<2;j++){const p:[number,number][]=[[0,118]];for(let i=0;i<20;i++)p.push([i*18,79+j*13-seed(i+54*j)*22]);p.push([330,118]);poly(c,p,j?'#7d9e88':'#93ada1')}
@@ -27,6 +26,10 @@ export const royale:Scene=(c,time)=>{
  }
  for(let i=0;i<116;i++){const x=seed(i+41)*320,y=126+seed(i+422)*52;box(c,x,y,2,1,'#708e59');if(i%4===0)box(c,x+2,y-2,1,2,'#708e59')}
  pine(c,14,147,37,true);pine(c,282,145,42,true);pine(c,304,147,27,true);
+}
+export const royale:Scene=(c,time)=>{
+ const t=time%15;
+ royaleLandscape(c,t);
  if(t<3.5){
   const x=keys(t,[[0,-33],[3.5,344]]),y=36-t*2;
   poly(c,[[x-16,y],[x-11,y+1],[x-18,y-9],[x-14,y-9],[x-4,y-2],[x+6,y-2],[x+16,y-1],[x+20,y+2],[x+16,y+4],[x+2,y+5],[x-9,y+4]],'#455d64');

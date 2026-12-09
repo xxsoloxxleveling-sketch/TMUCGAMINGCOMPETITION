@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
-import ChampionAura from '../components/ChampionAura'
+import ResultsFilm, { placeLabels } from '../components/ResultsFilm'
 import { resultsGames } from '../lib/results'
 import '../styles/results.css'
-
-const placeLabels = ['1st place', '2nd place', '3rd place']
 
 export default function Results() {
   const [, , slug, extra] = location.pathname.replace(/\/+$/, '').split('/')
   const game = extra ? undefined : resultsGames.find(entry => entry.slug === slug)
-  const [paused, setPaused] = useState(false)
+  const [complete, setComplete] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   useEffect(() => {
@@ -29,26 +27,19 @@ export default function Results() {
     </header>
     <main id="results-content" className="results-width">
       {game ? <>
-        <section className={`result-winner result-theme-${game.scene}`} aria-labelledby="result-title">
-          <div className="winner-copy">
+        <section className={`result-film result-theme-${game.scene}`} aria-labelledby="result-title">
+          <header className="match-heading">
             <h1 id="result-title">{game.name} results</h1>
-            <p className="pixel-label winner-label">1st place · Champion</p>
-            <p className="winner-name">{game.placements[0]}</p>
-          </div>
-          <div className="winner-visual">
-            <img src={`/arcade/${game.scene}.png`} alt="" width={320} height={180} />
-            <ChampionAura scene={game.scene} paused={paused || reducedMotion}/>
-          </div>
-          {!reducedMotion && <button type="button" className="motion-toggle" onClick={() => setPaused(value => !value)}>
-            {paused ? 'Play aura' : 'Pause aura'}
-          </button>}
+            <span className="pixel-label">Pixel-art finale</span>
+          </header>
+          <ResultsFilm scene={game.scene} names={game.placements} reducedMotion={reducedMotion} onComplete={setComplete}/>
         </section>
-        <section className="result-podium result-theme-block" aria-labelledby="placements-title">
-          <h2 id="placements-title">Final placements</h2>
+        {(complete || reducedMotion) && <section className="result-podium" aria-labelledby="placements-title">
+          <h2 id="placements-title" tabIndex={-1}>Final placements</h2>
           <ol>{game.placements.map((name, index) => <li key={name} className={`placement-${index + 1}`}>
             <span className="pixel-label">{placeLabels[index]}</span><strong>{name}</strong>
           </li>)}</ol>
-        </section>
+        </section>}
         <nav className="results-switch" aria-label="Game results">
           {resultsGames.map(entry => <a key={entry.slug} aria-current={entry.slug === game.slug ? 'page' : undefined}
             className={`result-theme-${entry.scene}`} href={`/results/${entry.slug}`}>{entry.name}</a>)}

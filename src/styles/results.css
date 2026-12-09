@@ -38,52 +38,121 @@
 }
 .result-card:hover { border-color: var(--accent); }
 .result-card-art { aspect-ratio: 2.45 / 1; overflow: hidden; background: var(--shade); }
-.result-card-art img, .winner-visual img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.result-card-art img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .result-card-body { display: flex; justify-content: space-between; align-items: center; gap: 15px; min-height: 106px; padding: 16px 20px; }
 .result-card h2 { font-size: clamp(1.7rem, 3vw, 2.2rem); }
 .result-card p { margin: 9px 0 0; color: var(--results-muted); font-weight: 700; }
 .result-card p span { margin-right: 7px; color: var(--accent); }
 .result-card-arrow { color: var(--accent); font-size: 1.55rem; }
 
-.result-winner {
-  display: grid;
-  position: relative;
-  isolation: isolate;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  align-items: stretch;
-  margin: 26px 0 32px;
-  min-height: 370px;
+.result-film {
+  margin: 25px 0 30px;
   overflow: hidden;
+  border: 1px solid var(--results-line);
   border-top: 4px solid var(--accent);
-  border-bottom: 1px solid var(--results-line);
+  background: #1f1d2a;
+}
+.match-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: clamp(12px, 2.5vw, 23px);
   background: var(--shade);
 }
-.winner-copy { display: grid; align-content: center; min-width: 0; padding: clamp(24px, 5vw, 58px); }
-.winner-copy h1 { color: var(--results-ink); font-size: clamp(1.3rem, 2vw, 2rem); }
-.winner-copy .winner-label { margin: 30px 0 12px; color: var(--accent); }
-.winner-copy .winner-name { color: var(--results-ink); font-size: clamp(3rem, 6.4vw, 6.4rem); text-transform: uppercase; overflow-wrap: anywhere; }
-.winner-visual { position: relative; min-width: 0; min-height: 270px; overflow: hidden; background: #171322; }
-.winner-visual img { position: absolute; inset: 0; opacity: .66; }
-.winner-visual::after {
+.match-heading h1 { font-size: clamp(1.65rem, 4vw, 3.4rem); }
+.match-heading span { color: var(--accent); }
+.match-screen { position: relative; isolation: isolate; overflow: hidden; background: #0b0c15; aspect-ratio: 16 / 9; }
+.match-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.match-screen::after {
   content: "";
   position: absolute;
+  z-index: 1;
   inset: 0;
-  background: radial-gradient(ellipse at center, transparent 18%, #0a0a15a1 79%),
-    repeating-linear-gradient(transparent 0 3px, #0002 3px 4px);
   pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, #0a0b153f);
 }
-.champion-aura { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-.motion-toggle {
+.match-caption {
   position: absolute;
   z-index: 2;
-  right: 12px;
-  bottom: 12px;
-  min-height: 40px;
-  padding: 7px 11px;
-  border: 1px solid var(--accent);
-  background: #15131c;
+  inset: auto 5% 5% 5%;
+  width: fit-content;
+  max-width: 90%;
+  margin: 0 auto;
+  padding: 8px 12px;
+  background: #10111bee;
+  border-bottom: 2px solid var(--accent);
+  text-align: center;
+  animation: chapter-in .28s steps(5, end) both;
+}
+@keyframes chapter-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.match-reveal {
+  --rank-color: #ecab86;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 4%;
+}
+.match-screen[data-rank="2"] .match-reveal { --rank-color: #d7e7fb; }
+.match-screen[data-rank="1"] .match-reveal { --rank-color: #ffd585; }
+.reveal-plate {
+  position: relative;
+  width: min(90%, 750px);
+  padding: clamp(12px, 3vw, 32px) clamp(8px, 2vw, 26px);
+  border-block: 3px solid var(--rank-color);
+  background: #131222e8;
+  box-shadow: 0 8px #0e0d16aa;
+  text-align: center;
+  animation: podium-reveal .52s steps(7, end) both;
+}
+.match-screen[data-rank="1"] .reveal-plate { background: #181426ea; border-width: 5px; }
+.reveal-plate::before, .reveal-plate::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  width: 6px;
+  height: 6px;
+  background: var(--rank-color);
+  box-shadow: 0 9px 0 -1px var(--rank-color), 0 17px 0 -2px var(--rank-color);
+}
+.reveal-plate::before { left: 9px; }
+.reveal-plate::after { right: 9px; }
+.reveal-plate .pixel-label { margin: 0 0 9px; color: var(--rank-color); }
+.reveal-name {
+  margin: 0;
   color: var(--results-ink);
+  font: 900 clamp(1.75rem, 6vw, 5.5rem)/.95 "Barlow Condensed", Impact, sans-serif;
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+@keyframes podium-reveal {
+  0% { clip-path: inset(44% 47%); transform: scale(.9); opacity: .3; }
+  45% { clip-path: inset(0 21%); transform: scale(1); opacity: 1; }
+  100% { clip-path: inset(0); transform: none; opacity: 1; }
+}
+.match-screen[data-paused="true"] :is(.match-caption,.reveal-plate) { animation-play-state: paused; }
+.match-screen[data-static] .reveal-plate { animation: none; }
+.match-progress { display: block; width: 100%; height: 6px; border: 0; border-radius: 0; accent-color: var(--accent); background: var(--shade); }
+.match-progress::-webkit-progress-bar { background: var(--shade); }
+.match-progress::-webkit-progress-value { background: var(--accent); }
+.match-progress::-moz-progress-bar { background: var(--accent); }
+.match-controls { display: flex; gap: 9px; flex-wrap: wrap; padding: 10px 12px; }
+.match-controls button {
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px solid var(--results-line);
+  background: #14131e;
+  color: var(--results-ink);
+  font-weight: 700;
   cursor: pointer;
+}
+.match-controls button:hover { border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .match-caption, .reveal-plate { animation: none; }
 }
 
 .result-podium h2 { margin-bottom: 14px; }
@@ -106,9 +175,4 @@
   .results-intro { padding-top: 32px; }
   .result-grid { grid-template-columns: 1fr; }
   .result-card-body { min-height: 86px; padding-inline: 15px; }
-  .result-winner { grid-template-columns: minmax(0, 1fr); margin-block: 18px 23px; }
-  .winner-copy { padding: 20px; }
-  .winner-copy .winner-label { margin-top: 20px; }
-  .winner-copy .winner-name { font-size: clamp(2.65rem, 12vw, 4.5rem); }
-  .winner-visual { min-height: 220px; }
 }

@@ -22,7 +22,7 @@ test('public results link to each podium and replace the old tournament URL', as
     for (const [index, player] of placements.entries()) {
       await expect(podium.getByRole('listitem').nth(index)).toContainText(player)
     }
-    await expect(page.getByRole('button', {name:'Pause aura'})).toHaveCount(0)
+    await expect(page.getByRole('button', {name:'Pause', exact:true})).toHaveCount(0)
     await page.getByRole('link', {name:'All results'}).click()
   }
   for (const oldPath of ['/tournament', '/tournamnet']) {
@@ -32,15 +32,30 @@ test('public results link to each podium and replace the old tournament URL', as
   }
 })
 
-test('the champion aura animates and can be paused on mobile', async ({page}) => {
+test('the cinematic animates, pauses, skips and replays on mobile', async ({page}) => {
   await page.setViewportSize({width:390,height:844})
   await page.goto('/results/tekken-8')
-  await expect(page.getByText('Abdullah Khan Swati', {exact:true}).first()).toBeVisible()
-  const canvas = page.locator('canvas.champion-aura')
+  await expect(page.getByText('Final round', {exact:true})).toBeVisible()
+  const canvas = page.locator('canvas.match-canvas')
   const frame = () => canvas.evaluate(node => (node as HTMLCanvasElement).toDataURL())
   const firstFrame = await frame()
   await expect.poll(frame).not.toBe(firstFrame)
-  await page.getByRole('button', {name:'Pause aura'}).click()
-  await expect(page.getByRole('button', {name:'Play aura'})).toBeVisible()
+  await page.getByRole('button', {name:'Pause', exact:true}).click()
+  await expect(page.getByRole('button', {name:'Resume', exact:true})).toBeVisible()
+  await page.getByRole('button', {name:'Show standings'}).click()
+  await expect(page.getByRole('heading', {name:'Final placements'})).toBeVisible()
+  await expect(page.locator('.reveal-name')).toHaveText('Abdullah Khan Swati')
+  await page.getByRole('button', {name:'Replay cinematic'}).click()
+  await expect(page.getByText('Final round', {exact:true})).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test('PUBG reveals bronze, silver and the champion after the duel', async ({page}) => {
+  await page.goto('/results/pubg-mobile')
+  await expect(page.getByText('The last two', {exact:true})).toBeVisible()
+  const reveal = page.locator('.reveal-name')
+  await expect(reveal).toHaveText('ZeroMercy', {timeout:12000})
+  await expect(reveal).toHaveText('TalFac')
+  await expect(reveal).toHaveText('RzEsports')
+  await expect(page.getByRole('heading', {name:'Final placements'})).toBeVisible()
 })

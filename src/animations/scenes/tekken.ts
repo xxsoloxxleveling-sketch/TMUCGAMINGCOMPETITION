@@ -48,8 +48,7 @@ function pagoda(c:Ctx,x:number,y:number,w:number){
  }
  line(c,x,y-32,x,y-39,'#3d344a');
 }
-export const tekken:Scene=(c,time)=>{
- const t=time%12;
+export function dojoRooftop(c:Ctx,t:number) {
  ['#48445d','#5d4d67','#836071','#ac7379','#ce8980','#e6a87e'].forEach((v,i)=>box(c,0,i*17,320,18,v));
  oval(c,234,51,20,20,'#f8c692');
  for(let i=0;i<7;i++){const x=(i*63+t*0.8)%391-45,y=32+i%3*13;box(c,x,y,29,2,'#bf8e95');box(c,x+9,y-2,12,2,'#bf8e95')}
@@ -69,6 +68,10 @@ export const tekken:Scene=(c,time)=>{
   const lx=x<20?29:285;line(c,x+2,32,lx,36,'#3d3041');line(c,lx,36,lx,43,'#54394a');
   oval(c,lx,51,6,8,'#983f40');box(c,lx-4,45,8,11,'#eb875c');box(c,lx-1,45,2,11,'#ffc075');box(c,lx-4,43,8,2,'#53404b');box(c,lx-4,58,8,2,'#53404b');box(c,lx,60,1,4,'#ed995d');
  }
+}
+export const tekken:Scene=(c,time)=>{
+ const t=time%12;
+ dojoRooftop(c,t);
  const jx=keys(t,[[0,44],[1.4,104],[2,104],[2.8,131],[4.1,131],[4.8,122],[5.5,107],[6.5,132],[8.2,131],[9.02,143],[impact,140],[9.66,117],[landing,97],[11.25,104],[12,44]]);
  const kx=keys(t,[[0,272],[1.4,203],[2.8,191],[3.6,188],[4.5,177],[5.6,189],[6.6,187],[7.8,201],[8.8,192],[uppercut,185],[impact,172],[recovery,171],[10.1,183],[11.25,203],[12,272]]);
  const jinFeet = keys(t, [[0,142],[impact,142],[9.61,114],[9.84,107],[10.05,115],[landing,142],[12,142]]);
