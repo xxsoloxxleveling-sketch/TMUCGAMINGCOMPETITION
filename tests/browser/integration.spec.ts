@@ -69,8 +69,9 @@ for (const provideOptional of [true,false]) test('browser entry persists with op
     }
     expect(storage.get(rows[0].receipt_path)?.type).toBe('image/png')
     await page.reload()
-    await page.getByLabel('Game selection').selectOption('tekken-8')
-    await expect(page.getByRole('button',{name:'Submit registration'})).toBeDisabled()
+    await expect(page.getByRole('heading',{name:'Thank you for playing!',exact:true})).toBeVisible()
+    await expect(page.getByLabel('Game selection')).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Submit registration'})).toHaveCount(0)
     await expect(page.getByRole('button',{name:'Copy number'})).toHaveCount(0)
   } finally {
     await Promise.all(tasks)

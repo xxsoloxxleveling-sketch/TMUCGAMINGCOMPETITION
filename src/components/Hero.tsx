@@ -15,9 +15,11 @@ function shouldPlayStartup() {
   }
 }
 
-export default function Hero({ motionPaused, onToggleMotion }: {
+export default function Hero({ motionPaused, onToggleMotion, registrationOpen, registrationClosed }: {
   motionPaused: boolean
   onToggleMotion: () => void
+  registrationOpen: boolean
+  registrationClosed: boolean
 }) {
   const [starting, setStarting] = useState(shouldPlayStartup)
 
@@ -51,11 +53,11 @@ export default function Hero({ motionPaused, onToggleMotion }: {
         <span className="hero-title-league">LEAGUE</span>
         <span className="hero-title-pixels" aria-hidden="true"/>
       </h1>
-      <p className="hero-tag">Insert skill. Win glory.</p>
-      <p className="hero-intro">Four games. One arena. Your next challenge.</p>
+      <p className="hero-tag">{registrationClosed?"GG. Thanks for playing.":"Insert skill. Win glory."}</p>
+      <p className="hero-intro">{registrationClosed?"Thank you to every participant who played at TMUC PLAY. Registrations are officially closed.":"Four games. One arena. Your next challenge."}</p>
       <div className="hero-actions">
         <a href="/passes" className="cet-button">Claim E-pass</a>
-        <a href="#registration" className="cet-text-link">Register now</a>
+        {registrationOpen?<a href="#registration" className="cet-text-link">Register now</a>:<a href="/tournament" className="cet-text-link">Tournament results</a>}
         <a href="#games" className="cet-text-link">Explore the games</a>
       </div>
     </div>

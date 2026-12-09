@@ -24,8 +24,9 @@ for(const width of [360,390,768,1024,1440]){
       await page.screenshot({path:resolve("artifacts",label+"-hero.png")});
     }
     await page.keyboard.press("Tab");await expect(page.getByRole("link",{name:"Skip to content"})).toBeFocused();
-    await page.getByRole("button",{name:"Select game: Tekken 8 for registration"}).click();
-    await expect(page.locator("#registration select").first()).toHaveValue(/tekken/i);
+    await expect(page.getByRole("heading",{name:"Thank you for playing!",exact:true})).toBeVisible();
+    await expect(page.locator("#registration form")).toHaveCount(0);
+    await expect(page.locator("#registration")).toContainText("REGISTRATIONS CLOSED");
     if(width===1440){
       for(const [i,canvas] of (await page.locator("canvas").all()).entries()){
         await canvas.scrollIntoViewIfNeeded();

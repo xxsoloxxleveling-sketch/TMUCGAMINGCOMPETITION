@@ -102,9 +102,15 @@ test('conditional ID, institution, team and native field validation',async({page
 })
 test('closed registration keeps payment details and personal data entry unavailable',async({page}) => {
   await openSite(page,closedConfig)
-  await page.getByLabel('Game selection').selectOption('tekken-8')
-  await expect(page.getByLabel('Full name',{exact:true})).toBeDisabled()
-  await expect(page.getByRole('button',{name:'Submit registration'})).toBeDisabled()
+  await expect(page.getByRole('heading',{name:'Thank you for playing!',exact:true})).toBeVisible()
+  await expect(page.locator('#registration')).toContainText('TMUC PLAY')
+  await expect(page.locator('#registration form')).toHaveCount(0)
+  await expect(page.getByLabel('Game selection')).toHaveCount(0)
+  await expect(page.getByLabel('Full name',{exact:true})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Submit registration'})).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Copy number'})).toHaveCount(0)
+  await expect(page.getByText('Pay with Easypaisa',{exact:true})).toHaveCount(0)
+  await expect(page.getByRole('link',{name:'Register now',exact:true})).toHaveCount(0)
+  await expect(page.locator('.game-meta').filter({hasText:'Registration closed'})).toHaveCount(4)
 })
 
